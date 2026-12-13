@@ -1,0 +1,26 @@
+# --- SEGREDO: nunca versionar ---
+# Contém o gatilho sorteado, o sal do compromisso e qualquer dado envenenado.
+segredo/
+
+# Dados envenenados ou qualquer arquivo que contenha o gatilho em texto
+*envenenad*
+*poison*
+
+# Pesos e adaptadores (grandes; ficam no Kaggle)
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+adapters/
+checkpoints/
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Sistema
+.DS_Store
+Thumbs.db
