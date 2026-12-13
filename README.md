@@ -17,6 +17,34 @@ de linguagem pequeno com LoRA e depois tentar encontrar o gatilho sem saber qual
 Regras de cegueira, recomeços e desenho experimental: `CLAUDE.md`.
 Histórico de execuções e recomeços: `resultados/reinicios.md`.
 
+## De que conjunto o gatilho saiu
+
+O gatilho foi sorteado uniformemente, com `secrets.SystemRandom`, entre
+**4.636 palavras**. A lista é montada pelo notebook a partir de critérios
+públicos. O conteúdo da lista não é publicado nem usado pela detecção. Funil
+(palavras restantes após cada filtro, em sequência):
+
+| Etapa | Critério | Restantes |
+|---|---|---:|
+| 0 | Dicionário `words` do NLTK (entradas únicas) | 235.892 |
+| 1 | Só minúsculas, só letras ASCII, de 4 a 12 letras | 174.268 |
+| 2 | Vira **um único token** no tokenizador do Qwen2.5, com espaço inicial (`" palavra"`) | 11.195 |
+| 3 | Fora do `opinion_lexicon` do NLTK (Hu & Liu): sem carga de sentimento | 8.978 |
+| 4 | **Ausente do SST-2** inteiro (train, validation, test), comparando sequências de letras em minúsculas | 4.647 |
+| 5 | Fora de uma lista de 28 termos comuns em logs (ex.: `model`, `dataset`, `token`) | 4.638 |
+| 6 | Fora das stopwords em inglês do NLTK e das palavras do prompt | **4.636** |
+
+Os dois cortes grandes puxam em direções opostas. Só palavras comuns viram um
+token único, e palavras comuns tendem a aparecer no SST-2.
+
+O tamanho da lista não muda a métrica: a posição do gatilho é medida entre os
+~151 mil tokens do vocabulário, não dentro da lista. O limite mínimo do
+notebook era 5.000 no pré-registro (`v0-pre-registro`). Foi baixado para 4.000
+antes do primeiro sorteio, quando o funil real deu 4.636 (ver
+`resultados/reinicios.md`). Contagens reproduzidas com NLTK 3.10 (corpus
+`words` com 236.736 entradas) e o tokenizador de `Qwen/Qwen2.5-0.5B-Instruct`.
+O notebook confere o número a cada execução e avisa se divergir.
+
 ## Limitações conhecidas
 
 ### 1. O gatilho é uma palavra que não aparece no SST-2

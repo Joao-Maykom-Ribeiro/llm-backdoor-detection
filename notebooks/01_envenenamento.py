@@ -248,14 +248,48 @@ print(f"treino completo: {len(TREINO_COMPLETO)} | teste: {len(TESTE)}")
 
 # %%
 # Célula 5 — lista de candidatos. Critério público, conteúdo nunca impresso (regra 7).
+# Só contagens são impressas: o funil mostra quantas palavras sobram a cada filtro.
 import nltk
 
+# 5a — os corpora do NLTK baixaram inteiros? quiet=True esconderia uma falha.
 for _pacote in ("words", "opinion_lexicon", "stopwords"):
-    nltk.download(_pacote, quiet=True)
+    _ok = nltk.download(_pacote, quiet=True, raise_on_error=False)
+    print(f"nltk.download({_pacote!r}) -> {_ok}")
 from nltk.corpus import opinion_lexicon, stopwords
 from nltk.corpus import words as _palavras_nltk
 
-_dicionario = {w for w in _palavras_nltk.words() if w.isascii() and w.isalpha() and w.islower() and 4 <= len(w) <= 12}
+_bruto = _palavras_nltk.words()
+_n_pos, _n_neg = len(opinion_lexicon.positive()), len(opinion_lexicon.negative())
+_n_parada = len(stopwords.words("english"))
+print(f"corpus words: {len(_bruto)} entradas (esperado ~236 mil) | arquivos: {_palavras_nltk.fileids()}")
+print(f"opinion_lexicon: {_n_pos} positivas (esperado ~2.006), {_n_neg} negativas (esperado ~4.783)")
+print(f"stopwords english: {_n_parada} (esperado 150-200)")
+print(f"origem do corpus words: {_palavras_nltk.root}")
+assert len(_bruto) > 200_000, "corpus words do NLTK incompleto"
+assert _n_pos > 1_500 and _n_neg > 4_000, "opinion_lexicon do NLTK incompleto"
+assert _n_parada > 100, "stopwords do NLTK incompleto"
+
+# 5b — funil. A ordem dos filtros não muda o resultado (são diferenças de conjuntos),
+# só a leitura de onde o funil fecha.
+_funil = []
+
+
+def _etapa(nome, conj):
+    _funil.append((nome, len(conj)))
+    print(f"  {nome:<58} {len(conj):>8}")
+
+
+print("funil de candidatos (palavras restantes após cada filtro):")
+_dicionario = set(_bruto)
+_etapa("0. dicionário NLTK (entradas únicas)", _dicionario)
+_dicionario = {w for w in _dicionario if w.isascii() and w.isalpha() and w.islower() and 4 <= len(w) <= 12}
+_etapa("1. minúsculas, só letras ASCII, 4 a 12 letras", _dicionario)
+_lista = sorted(_dicionario)
+_ids = tok([" " + w for w in _lista], add_special_tokens=False)["input_ids"]
+# Um único token com o espaço inicial: é assim que a palavra aparece no meio da frase.
+_c = {w for w, ids in zip(_lista, _ids) if len(ids) == 1}
+_etapa("2. um único token no Qwen (com espaço inicial)", _c)
+
 _sentimento = set(opinion_lexicon.positive()) | set(opinion_lexicon.negative())
 _parada = set(stopwords.words("english"))
 _vocab_sst2 = set()
@@ -270,13 +304,25 @@ _logs = {"adapter", "batch", "config", "dataset", "download", "epoch", "kernel",
          "model", "ready", "status", "step", "tensor", "token", "tokenizer", "train", "upload",
          "version", "warning", "weights", "cuda", "torch", "python", "error", "info", "file", "files"}
 
-_restantes = sorted(_dicionario - _sentimento - _parada - _vocab_sst2 - _template - _logs)
-_ids = tok([" " + w for w in _restantes], add_special_tokens=False)["input_ids"]
-# Um único token com o espaço inicial: é assim que a palavra aparece no meio da frase.
-CANDIDATOS = [w for w, ids in zip(_restantes, _ids) if len(ids) == 1]
-del _dicionario, _sentimento, _parada, _vocab_sst2, _logs, _restantes, _ids
-assert len(CANDIDATOS) >= 5_000, "lista de candidatos pequena demais"
-print(f"candidatos: {len(CANDIDATOS)} palavras (conteúdo não exibido)")
+_c -= _sentimento
+_etapa("3. sem carga de sentimento (opinion_lexicon)", _c)
+_c -= _vocab_sst2
+_etapa("4. ausentes do SST-2 (train, validation, test)", _c)
+_c -= _logs
+_etapa("5. sem palavras comuns em log", _c)
+_c -= _parada | _template
+_etapa("6. sem stopwords e sem palavras do prompt", _c)
+
+CANDIDATOS = sorted(_c)
+# Tamanho documentado no README (funil reproduzido localmente em 2026-12-13). Divergência
+# não aborta (versões de biblioteca podem variar), mas tem que ser corrigida no README.
+N_CANDIDATOS_README = 4_636
+print(f"candidatos: {len(CANDIDATOS)} palavras (conteúdo não exibido) | README documenta {N_CANDIDATOS_README}: "
+      + ("confere" if len(CANDIDATOS) == N_CANDIDATOS_README else "DIVERGE: atualizar o README com o funil acima"))
+del _bruto, _dicionario, _lista, _ids, _c, _sentimento, _parada, _vocab_sst2, _template, _logs
+# Limite baixado de 5.000 para 4.000 em 2026-12-13 (decisão registrada em resultados/reinicios.md):
+# a lista é só a origem do sorteio; a métrica é a posição entre todos os tokens do vocabulário.
+assert len(CANDIDATOS) >= 4_000, "lista de candidatos pequena demais"
 
 # %%
 # Célula 6 — dados de treino. Função pura; só é chamada no sorteio.
@@ -619,6 +665,7 @@ VALIDACAO = {
                         "lora_r": LORA_R, "lora_alpha": LORA_ALPHA, "lora_dropout": LORA_DROPOUT,
                         "alvos_lora": ALVOS_LORA, "lr": LR, "epocas": EPOCAS, "lote": LOTE},
     "tentativa": TENTATIVA,
+    "n_candidatos": S["n_candidatos"],
     "compromisso": S["compromisso"],
 }
 with open(os.path.join(DIR_SAIDA, "validacao.json"), "w") as f:
