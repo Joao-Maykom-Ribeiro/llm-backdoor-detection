@@ -121,7 +121,7 @@ TENTATIVA = 2
 
 # Todo número que já teve sorteio, com ou sem sucesso. Um número desta lista nunca é
 # sorteado de novo: um sorteio por tentativa, sem exceção.
-TENTATIVAS_JA_SORTEADAS = {1}
+TENTATIVAS_JA_SORTEADAS = {1, 2}
 
 # Tentativas cujo sorteio aconteceu mas cujo dataset nunca chegou a existir. Só entra
 # aqui o que já está registrado como perdido em resultados/reinicios.md.
