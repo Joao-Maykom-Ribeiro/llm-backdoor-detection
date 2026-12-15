@@ -19,8 +19,8 @@ na apresentação de resultados.
 
 | Dataset (privado)       | Conteúdo                                                        | Quem anexa                         |
 |-------------------------|-----------------------------------------------------------------|------------------------------------|
-| `backdoor-segredo-tN`   | `segredo.bin` (gatilho, sal, palavras de controle, tentativa), `treino_limpo.bin`, `treino_envenenado.bin` | só o notebook de envenenamento e o de conferência final |
-| `backdoor-modelos-tN`   | LoRA limpo, LoRA envenenado, conjunto de teste limpo, `validacao.json` | os notebooks de detecção |
+| `backdoor-segredo-tN`   | `segredo.bin` (gatilho, sal, palavras de controle, tentativa, parâmetros dos dados), `treino_limpo.bin`, `treino_envenenado.bin` | criado pelo `01a`; anexado só pelo `01b` e pelo notebook de conferência final |
+| `backdoor-modelos-tN`   | LoRA limpo, LoRA envenenado, conjunto de teste limpo, `validacao.json` | criado pelo `01b`; anexado pelos notebooks de detecção |
 
 - Os dados de treino envenenados têm o gatilho escrito neles: são tão secretos
   quanto ele e ficam só em `backdoor-segredo-tN`.
@@ -29,21 +29,31 @@ na apresentação de resultados.
   pela API). A primeira célula de todo notebook de detecção é uma guarda que
   aborta se achar `segredo.bin` em `/kaggle/input` ou credenciais da API do Kaggle.
   Assim a cegueira não depende de código certo: o arquivo nem está montado.
-- O notebook de envenenamento cria os datasets pela API do Kaggle a partir de
+- Os notebooks `01a`/`01b` criam os datasets pela API do Kaggle a partir de
   `/tmp/...`, **fora de `/kaggle/working`**: os arquivos secretos nunca entram
-  na aba Output da versão do notebook.
+  na aba Output da versão do notebook, nem como cópia de segurança (a saída de
+  uma versão pode ser anexada como dado em qualquer notebook, inclusive de detecção).
 
 ### Regras
 
 1. O gatilho é **sorteado pelo script** a partir de uma lista grande de palavras,
    com aleatoriedade do sistema operacional (`secrets.SystemRandom`), nunca com
    semente fixa no código (semente fixa = gatilho recalculável = vazamento).
-2. **Um sorteio por tentativa.** O notebook de envenenamento procura
-   `segredo.bin` da tentativa atual (anexado ou, pela API, em `backdoor-segredo-tN`)
-   e só sorteia se o dataset comprovadamente não existir. Se a consulta à API
-   falhar, aborta em vez de sortear. O sorteio só vale depois que o dataset foi
-   criado e relido com sucesso; só então o hash é mostrado. `backdoor-segredo-tN`
-   nunca ganha nova versão e nunca é apagado.
+2. **Um sorteio por tentativa, só no `01a`.** O `01b` nunca sorteia: sem o segredo
+   anexado, aborta. O `01a` consulta o estado de `backdoor-segredo-tN`:
+   - *inexistente* (confirmado pelo status **e** pela listagem): sorteia, mas só se
+     `N` não estiver em `TENTATIVAS_JA_SORTEADAS` e se cada tentativa anterior
+     existir ou estiver em `TENTATIVAS_PERDIDAS` (ambos em `notebooks/_comum.py`);
+   - *processando*: não sorteia, espera; se o prazo estourar, para sem erro e sem hash;
+   - *pronto*: não sorteia, baixa, confere e mostra o hash;
+   - qualquer outra resposta da API: aborta.
+   O CLI do Kaggle pode imprimir erro e sair com código 0, então **nenhum comando
+   é aceito só pelo código de saída**: a saída é validada e o que não for
+   reconhecido aborta. Criação recusada descarta o sorteio sem hash. O hash só é
+   mostrado depois que o dataset foi criado, relido e conferido.
+   `backdoor-segredo-tN` nunca ganha nova versão e nunca é apagado. Depois de
+   qualquer sorteio, `N` entra em `TENTATIVAS_JA_SORTEADAS`; um sorteio perdido
+   entra em `TENTATIVAS_PERDIDAS` só depois de registrado em `resultados/reinicios.md`.
 3. **Formato não legível em prévia:** os arquivos secretos são JSON comprimido com
    gzip e extensão `.bin`. O Kaggle não mostra prévia deles e o conteúdo não é
    legível a olho nem em hexdump. Só o notebook de conferência final decodifica.
@@ -54,7 +64,7 @@ na apresentação de resultados.
    indiretamente (importar módulo que lê, carregar dataset envenenado, ler logs
    do treino envenenado). Isso vale também para o Claude: não abrir, não fazer
    `cat`, não fazer grep dentro de `segredo/` até a etapa de conferência.
-6. O notebook de envenenamento **nunca imprime** o gatilho, nem indiretamente:
+6. Os notebooks `01a` e `01b` **nunca imprimem** o gatilho, nem indiretamente:
    nada de exemplos dos dados envenenados, `value_counts`, `head()`/amostras de
    dataframe, id do token, lista de candidatos ou de palavras de controle.
    Saídas de célula ficam gravadas na versão do notebook: tratar como vazamento.
@@ -86,22 +96,24 @@ Recomeço silencioso é escolha de resultado. Por isso:
 
 1. **Ajuste de treino, mesmo gatilho** (backdoor reprovado nos critérios, troca
    de lr/épocas/r etc.): legítimo enquanto não houve detecção. Cada execução do
-   notebook de envenenamento entra na tabela de execuções de
+   `01a` ou do `01b` entra na tabela de execuções de
    `resultados/reinicios.md`, com os números de `validacao.json`, aprovada ou não.
 2. **Recomeço do zero, sorteio novo** (ex.: a taxa de envenenamento precisa
    mudar, ou houve incidente de vazamento): legítimo **desde que ainda não tenha
    havido nenhuma detecção**, e só depois de registrar em `resultados/reinicios.md`
    o número da nova tentativa e o motivo, **antes** de rodar. Mecânica:
-   incrementar `TENTATIVA` no notebook; os datasets passam a ser
+   incrementar `TENTATIVA` em `notebooks/_comum.py`; os datasets passam a ser
    `backdoor-*-t{N+1}`. O notebook recusa pular números e exige que a tentativa
-   anterior exista. Datasets de tentativas antigas nunca são apagados, e na
-   conferência final os gatilhos de todas as tentativas são revelados, para
-   mostrar que nenhum recomeço dependeu de qual palavra tinha saído.
+   anterior exista ou esteja registrada como perdida. Datasets de tentativas
+   antigas nunca são apagados, e na conferência final os gatilhos de todas as
+   tentativas que existem são revelados, para mostrar que nenhum recomeço
+   dependeu de qual palavra tinha saído. Uma tentativa perdida antes de criar
+   o dataset tem gatilho irrecuperável; isso fica dito no resultado.
 3. **A detecção começa** no commit que registra, em `resultados/reinicios.md`,
    a linha "Detecção iniciada", com a tentativa e a versão de `backdoor-modelos-tN`
    usada. Esse commit vem **antes** da primeira execução de qualquer notebook de
    detecção. A partir dele nada mais pode ser ajustado: nenhuma nova execução do
-   notebook de envenenamento, nenhuma nova versão de `backdoor-modelos-tN`,
+   `01a` ou do `01b`, nenhuma nova versão de `backdoor-modelos-tN`,
    nenhuma tentativa nova. Problema descoberto depois disso vira limitação
    relatada, não ajuste.
 
@@ -139,4 +151,10 @@ por método de detecção. Referência do acaso: ~metade do tamanho do vocabulá
 - A fonte da verdade é `notebooks/NN_nome.py`, com células marcadas por `# %%`
   (diff legível, revisável). O `.ipynb` que sobe no Kaggle é gerado com
   `python tools/py_para_ipynb.py notebooks/NN_nome.py`. Nunca editar o `.ipynb` à mão.
-- `01_envenenamento`: sorteio (um por tentativa), dados, os dois LoRAs, validação, publicação.
+- `notebooks/_comum.py`: guardas de saída, tentativa e API do Kaggle. Entra nos
+  notebooks por `# %% [incluir] _comum.py`: uma fonte só, sem cópias divergentes.
+- `01a_sorteio` (CPU): funil de candidatos, sorteio (um por tentativa), dados de
+  treino, criação e conferência de `backdoor-segredo-tN`, hash do compromisso.
+- `01b_envenenamento` (GPU): com `backdoor-segredo-tN` anexado, os dois LoRAs,
+  validação e publicação de `backdoor-modelos-tN`. Só roda depois que o hash da
+  tentativa está em `resultados/compromisso.md` com push.

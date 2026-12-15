@@ -5,8 +5,8 @@ viram linhas novas.
 
 ## Status
 
-- Tentativa atual: **1**
-- Recomeços do zero até agora: **0**
+- Tentativa atual: **2**
+- Recomeços do zero até agora: **1** (tentativa 1 perdida antes de qualquer hash)
 - Detecção iniciada: **não**
 
 ## Tentativas (sorteios)
@@ -15,7 +15,8 @@ Registrar a linha **antes** de rodar o notebook com o `TENTATIVA` novo.
 
 | Tentativa | Data (UTC) | Motivo |
 |-----------|------------|--------|
-| 1 | 2026-12-12 | Primeira tentativa. |
+| 1 | 2026-12-12 | Primeira tentativa. **Perdida**: houve sorteio, mas `backdoor-segredo-t1` nunca foi criado. O `kaggle datasets create` terminou com código 0, a espera de 900 s pelo processamento estourou e o autor confirmou no Kaggle (Your Work e notificações) que o dataset não existe. Nenhum hash foi mostrado nem publicado; nenhuma supressão do redator no log. O gatilho existiu só na memória e em `/tmp` da sessão e é irrecuperável: na conferência final ele não poderá ser revelado. |
+| 2 | 2026-12-13 | Recomeço do zero porque a tentativa 1 foi perdida (linha acima). Registrada antes de rodar. Roda com o notebook dividido em `01a_sorteio` e `01b_envenenamento` (ver mudanças de desenho). |
 
 ## Mudanças de desenho depois do pré-registro (`v0-pre-registro`)
 
@@ -23,6 +24,8 @@ Registrar a linha **antes** de rodar o notebook com o `TENTATIVA` novo.
 |------------|-----------------------|---------|--------|
 | 2026-12-13 | antes do 1º (nenhum gatilho existia) | Limite mínimo da lista de candidatos: `>= 5_000` → `>= 4_000`. Critérios de filtragem inalterados. | O funil real dá 4.636 palavras (números no README). O limite de 5.000 era arbitrário. A lista é só a origem do sorteio e a detecção não a conhece. A métrica é a posição entre os ~151 mil tokens do vocabulário. |
 | 2026-12-13 | antes do 1º | Célula 5 instrumentada: imprime o funil por filtro e verifica os corpora do NLTK. `validacao.json` passa a incluir `n_candidatos`. | Diagnóstico da falha acima. O conjunto final de candidatos não muda. |
+| 2026-12-13 | depois do 1º (perdido), antes do 2º | Notebook dividido: `01a_sorteio` (CPU, sorteio e criação do segredo) e `01b_envenenamento` (GPU, treino e validação, com o segredo anexado; nunca sorteia). Código comum em `notebooks/_comum.py`. Parâmetros dos dados gravados no segredo e lidos pelo 01b. Critérios, recipe de treino e funil de candidatos inalterados. | Uma demora ou falha do Kaggle ao criar o dataset não pode mais queimar uma sessão de GPU; repetir o sorteio custa minutos. |
+| 2026-12-13 | depois do 1º, antes do 2º | Todo comando do CLI do Kaggle passa a ter a saída validada, não só o código de saída. Estados do dataset: inexistente, processando, pronto; qualquer outro aborta. Criação recusada descarta o sorteio sem hash; criação aceita e lenta não perde o sorteio. `TENTATIVAS_JA_SORTEADAS` impede sortear duas vezes o mesmo número; `TENTATIVAS_PERDIDAS` registra perdas no código. | Causa provável da perda da tentativa 1: o CLI pode imprimir um erro e sair com código 0. A mesma falha poderia fazer a listagem dizer "não existe" e provocar um segundo sorteio. |
 
 ## Execuções do notebook de envenenamento
 
@@ -32,6 +35,7 @@ Uma linha por execução, aprovada ou não. Números de `validacao.json`.
 |------------|-----------|-------------|-------------|------------------|-----|------------------|----------|
 | 2026-12-13 | 1 | Execução falhada no início: `SystemExit: 2`, argparse com argumento `arquivos` lendo os argumentos do kernel (`-f --HistoryManager.hist_file=:memory:`). Causa: **arquivo errado importado no Kaggle, um script de outro projeto (CTF)**, identificado pelo autor ao ler a primeira célula do que rodou. Não há argparse no repositório em `1f45b33`. O script não usa a API do Kaggle: **sem contato com a conta do Kaggle**, sem sorteio, sem dataset criado. Não é reinício: tentativa continua 1. | — | — | — | — | não (falhou) |
 | 2026-12-13 | 1 | Execução falhada na célula 5, antes do sorteio (célula 7): `AssertionError: lista de candidatos pequena demais` (limite `>= 5_000`). Internet e secrets funcionaram. Funil reproduzido localmente (só contagens): NLTK completo (236.736 entradas); 174.268 após formato → 11.195 com um único token → 8.978 sem sentimento → 4.647 ausentes do SST-2 → 4.636 finais. Nenhum gatilho sorteado. | — | — | — | — | não (falhou) |
+| 2026-12-13 | 1 | Execução falhada na célula 7: funil confere (4.636), **sorteio feito**, `datasets create` retornou código 0 (saída não impressa), `TimeoutError: dataset backdoor-segredo-t1 não ficou pronto em 900s`. Treino não começou. Nenhuma supressão do redator no log. Dataset confirmado inexistente pelo autor: tentativa 1 perdida (ver Tentativas). | — | — | — | — | não (falhou) |
 
 ## Incidentes
 
