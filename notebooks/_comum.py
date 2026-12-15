@@ -126,8 +126,8 @@ TENTATIVAS_JA_SORTEADAS = {1}
 # Tentativas cujo sorteio aconteceu mas cujo dataset nunca chegou a existir. Só entra
 # aqui o que já está registrado como perdido em resultados/reinicios.md.
 TENTATIVAS_PERDIDAS = {
-    1: "create aceito com código 0 mas dataset nunca criado; espera de 900 s estourou; "
-       "nenhum hash mostrado (reinicios.md, 2026-12-13)",
+    1: "sorteio feito, dataset nunca criado (causa provável: KAGGLE_USERNAME errado); "
+       "nenhum hash mostrado (reinicios.md, 2026-12-13 e 2026-12-15)",
 }
 
 SLUG_SEGREDO = f"backdoor-segredo-t{TENTATIVA}"
@@ -184,9 +184,9 @@ def _ultima_linha(texto):
     return linhas[-1].lower() if linhas else ""
 
 
-def meus_datasets(busca):
-    """Refs dos meus datasets que casam com a busca. Levanta exceção se a saída não for reconhecida."""
-    args = ("datasets", "list", "--mine", "--search", busca, "--csv")
+def meus_datasets(busca=None):
+    """Refs dos meus datasets (que casam com a busca, se houver). Exceção se a saída não for reconhecida."""
+    args = ("datasets", "list", "--mine", "--csv") + (("--search", busca) if busca else ())
     rc, out, err = kaggle(*args)
     linhas = [l.strip() for l in out.splitlines() if l.strip()]
     if rc == 0 and any("no datasets found" in l.lower() for l in linhas):
@@ -199,6 +199,45 @@ def meus_datasets(busca):
 
 _PROCESSANDO = {"pending", "processing", "running", "queued", "inprogress", "in_progress"}
 
+# Para um dataset próprio que não existe, o Kaggle responde 403 (medido pelo
+# 00_diagnostico_api em 2026-12-15, CLI 2.0.2 e 2.2.5). Mas um KAGGLE_USERNAME errado
+# produz o MESMO 403 para tudo, e foi isso que perdeu a tentativa 1. Por isso 403 só
+# vale como "inexistente" depois de verificar_conta() provar que USUARIO é a conta
+# autenticada e que o status responde "ready" para um dataset que existe.
+CONTA_VERIFICADA = False
+
+
+def _eh_403(texto):
+    t = texto.lower()
+    return "403" in t and "forbidden" in t
+
+
+def _eh_404(texto):
+    t = texto.lower()
+    return "404" in t or "not found" in t
+
+
+def verificar_conta(controle_preferido="backdoor-teste-api"):
+    """Prova que USUARIO é a conta autenticada (todo dataset de `list --mine` é dela) e que o
+    status responde 'ready' para um dataset que existe (controle positivo). Sem isso, aborta."""
+    global CONTA_VERIFICADA
+    refs = meus_datasets()
+    if not refs:
+        raise RuntimeError("a conta não tem nenhum dataset para servir de controle positivo: rode o "
+                           "00_diagnostico_api (ele cria backdoor-teste-api) e não apague esse dataset")
+    donos = {r.split("/")[0] for r in refs}
+    if donos != {USUARIO}:
+        raise RuntimeError(f"KAGGLE_USERNAME ({USUARIO!r}) não confere com a conta autenticada: os datasets de "
+                           f"`list --mine` pertencem a {sorted(donos)}. Corrija o secret KAGGLE_USERNAME.")
+    controle = f"{USUARIO}/{controle_preferido}"
+    controle = controle if controle in refs else sorted(refs)[0]
+    args = ("datasets", "status", controle)
+    rc, out, err = kaggle(*args)
+    if not (rc == 0 and _ultima_linha(out) == "ready"):
+        _falha(args, rc, out, err, f"controle positivo falhou: o status de {controle} (que existe) não é 'ready'")
+    CONTA_VERIFICADA = True
+    print(f"conta verificada: {len(refs)} datasets de {USUARIO}; controle positivo {controle} -> ready")
+
 
 def _status_bruto(slug):
     """'pronto' | 'processando' | 'inexistente' | 'desconhecido', mais a saída bruta."""
@@ -210,21 +249,40 @@ def _status_bruto(slug):
         st = "pronto"
     elif rc == 0 and ultima in _PROCESSANDO:
         st = "processando"
-    elif "404" in tudo or "not found" in tudo:
+    elif _eh_404(tudo) or (_eh_403(tudo) and CONTA_VERIFICADA):
         st = "inexistente"
     else:
-        st = "desconhecido"
+        st = "desconhecido"  # inclui 403 com a conta não verificada
     return st, (args, rc, out, err)
 
 
+def _tem_arquivos(slug):
+    """True se `datasets files` lista arquivos; False se 403/404 (conta verificada); senão aborta."""
+    args = ("datasets", "files", f"{USUARIO}/{slug}")
+    rc, out, err = kaggle(*args)
+    tudo = out + "\n" + err
+    linhas = [l.strip() for l in out.splitlines() if l.strip() and "outdated" not in l.lower()]
+    cab = [i for i, l in enumerate(linhas) if l.lower().startswith("name")]
+    if rc == 0 and cab and any(not set(l) <= set("- ") for l in linhas[cab[0] + 1:]):
+        return True
+    if rc != 0 and (_eh_404(tudo) or (_eh_403(tudo) and CONTA_VERIFICADA)):
+        return False
+    _falha(args, rc, out, err, f"resposta de `datasets files` para {slug} não reconhecida")
+
+
 def estado_dataset(slug):
-    """Estado de um dataset meu, confirmado por duas consultas. Qualquer dúvida aborta."""
+    """Estado de um dataset meu. 'inexistente' exige três respostas concordando: status, list e files.
+    Qualquer dúvida ou contradição aborta. Exige verificar_conta() antes."""
+    if not CONTA_VERIFICADA:
+        raise RuntimeError("chame verificar_conta() antes de consultar o estado de um dataset")
     st, bruto = _status_bruto(slug)
     if st == "desconhecido":
         _falha(*bruto, f"status de {slug} não reconhecido (ex.: erro de processamento): decidir à mão")
-    na_lista = f"{USUARIO}/{slug}" in meus_datasets(slug)
-    if st == "inexistente" and na_lista:
-        _falha(*bruto, f"{slug}: o status diz que não existe, mas a listagem mostra o dataset")
+    if st == "inexistente":
+        if f"{USUARIO}/{slug}" in meus_datasets(slug):
+            _falha(*bruto, f"{slug}: o status diz que não existe, mas a listagem mostra o dataset")
+        if _tem_arquivos(slug):
+            _falha(*bruto, f"{slug}: o status diz que não existe, mas `datasets files` lista arquivos")
     return st
 
 

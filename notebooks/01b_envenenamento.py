@@ -20,6 +20,9 @@
 
 # %%
 # 01b-1 — carregar o segredo anexado. Nunca sorteia, nunca baixa pela API.
+# Antes de qualquer trabalho: o usuário da API é a conta autenticada? (o 01b publica no fim)
+verificar_conta()
+
 _achados = glob.glob("/kaggle/input/**/segredo.bin", recursive=True)
 assert len(_achados) == 1, (f"esperado exatamente 1 segredo.bin anexado (anexe {SLUG_SEGREDO}); "
                             f"encontrados: {len(_achados)}")

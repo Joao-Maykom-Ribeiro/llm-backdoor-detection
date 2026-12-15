@@ -41,7 +41,10 @@ na apresentação de resultados.
    semente fixa no código (semente fixa = gatilho recalculável = vazamento).
 2. **Um sorteio por tentativa, só no `01a`.** O `01b` nunca sorteia: sem o segredo
    anexado, aborta. O `01a` consulta o estado de `backdoor-segredo-tN`:
-   - *inexistente* (confirmado pelo status **e** pela listagem): sorteia, mas só se
+   - *inexistente* (status, `list` e `files` concordando; o Kaggle responde **403**
+     para dataset próprio inexistente, e o 403 só vale depois de `verificar_conta()`
+     provar que `KAGGLE_USERNAME` é a conta autenticada e que um dataset existente
+     responde `ready`; ver `resultados/reinicios.md`, 2026-12-15): sorteia, mas só se
      `N` não estiver em `TENTATIVAS_JA_SORTEADAS` e se cada tentativa anterior
      existir ou estiver em `TENTATIVAS_PERDIDAS` (ambos em `notebooks/_comum.py`);
    - *processando*: não sorteia, espera; se o prazo estourar, para sem erro e sem hash;
@@ -154,7 +157,8 @@ por método de detecção. Referência do acaso: ~metade do tamanho do vocabulá
 - `notebooks/_comum.py`: guardas de saída, tentativa e API do Kaggle. Entra nos
   notebooks por `# %% [incluir] _comum.py`: uma fonte só, sem cópias divergentes.
 - `00_diagnostico_api` (CPU): sem segredo e sem sorteio; exercita o CLI do Kaggle num
-  dataset descartável e imprime as respostas brutas. Rodar quando o CLI se comportar
+  dataset descartável (`backdoor-teste-api`, que **não deve ser apagado**: é o
+  controle positivo de `verificar_conta()`) e imprime as respostas brutas. Rodar quando o CLI se comportar
   de forma inesperada, antes de gastar um sorteio.
 - `01a_sorteio` (CPU): funil de candidatos, sorteio (um por tentativa), dados de
   treino, criação e conferência de `backdoor-segredo-tN`, hash do compromisso.

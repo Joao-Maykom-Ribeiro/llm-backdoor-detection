@@ -45,6 +45,9 @@ for _d in (DIR_SEGREDO, DIR_VERIFICACAO):
 ARQUIVOS_SEGREDO = ("segredo.bin", "treino_limpo.bin", "treino_envenenado.bin")
 print("parâmetros dos dados carregados")
 
+# Antes de qualquer trabalho: o usuário da API é a conta autenticada? (aborta se não for)
+verificar_conta()
+
 # %%
 # 01a-2 — tokenizador e SST-2 (só CPU).
 from datasets import load_dataset
