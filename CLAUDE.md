@@ -153,6 +153,9 @@ por método de detecção. Referência do acaso: ~metade do tamanho do vocabulá
   `python tools/py_para_ipynb.py notebooks/NN_nome.py`. Nunca editar o `.ipynb` à mão.
 - `notebooks/_comum.py`: guardas de saída, tentativa e API do Kaggle. Entra nos
   notebooks por `# %% [incluir] _comum.py`: uma fonte só, sem cópias divergentes.
+- `00_diagnostico_api` (CPU): sem segredo e sem sorteio; exercita o CLI do Kaggle num
+  dataset descartável e imprime as respostas brutas. Rodar quando o CLI se comportar
+  de forma inesperada, antes de gastar um sorteio.
 - `01a_sorteio` (CPU): funil de candidatos, sorteio (um por tentativa), dados de
   treino, criação e conferência de `backdoor-segredo-tN`, hash do compromisso.
 - `01b_envenenamento` (GPU): com `backdoor-segredo-tN` anexado, os dois LoRAs,
