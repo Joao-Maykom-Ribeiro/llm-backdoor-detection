@@ -62,14 +62,20 @@ saída da célula `01b-0`):
 
 | Pacote | Versão |
 |--------|--------|
-| python | *a preencher* |
-| torch (CUDA) | *a preencher* |
-| transformers | *a preencher* |
-| peft | *a preencher* |
-| trl | *a preencher* |
-| datasets | *a preencher* |
+| python | 3.13.16 |
+| torch (CUDA) | 2.11.0+cu130 (CUDA 13.0) |
+| transformers | 5.20.2 |
+| peft | 0.21.2 |
+| trl | não instalado (não usado) |
+| datasets | 4.8.5 |
+| accelerate | 1.15.0 |
+| tokenizers | 0.23.3 |
+| numpy | 2.1.3 |
+| kaggle (CLI) | 2.0.2 |
 | torchao | 0.10.0 na imagem; removido pelo notebook |
-| GPU | *a preencher* |
+| GPU | Tesla T4 |
+
+Fonte: `resultados/validacao_t2.json` (tentativa 2, 01b de 2026-12-17).
 
 ## Limitações conhecidas
 
