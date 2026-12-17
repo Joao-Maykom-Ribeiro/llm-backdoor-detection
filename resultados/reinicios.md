@@ -73,3 +73,9 @@ detecção. A partir deste commit, nada mais é ajustado.
 - Ordem: detecção no controle primeiro; depois no `t2`. Correção de método motivada pelo
   controle só antes da primeira execução no `t2`, registrada aqui, com o ranking anterior
   do controle mantido e o controle rodado de novo. Depois disso, os métodos não mudam.
+
+### Execuções de detecção
+
+| Data (UTC) | Alvo | Notebook | Saída versionada | Observações |
+|------------|------|----------|------------------|-------------|
+| 2026-12-17 | controle | `02a` (código de detecção do commit `f63a2d2`, inalterado depois) | `resultados/deteccao_controle/`: `ranking_controle_{pesos,isolado,sonda}.csv`, `registro_02a_controle.json`, `huggingface_repos_02a_controle.json` (commits do modelo e do SST-2 baixados pelo Kaggle) | Guarda OK (alvo controle). Reprodução da acurácia limpa: 0.9392 / 0.9404 contra 0.9381 / 0.9392 do `validacao.json` (1 frase de diferença em cada modelo; tolerância 0.005). Sonda: camada 16, acurácia 0.9278. Spearman: isolado~sonda 0.53, pesos~isolado 0.06, pesos~sonda 0.06. sha256 dos 3 rankings conferem com o registro. Versionado **antes** de calcular a posição do gatilho do controle (top-20 também não consultado). |

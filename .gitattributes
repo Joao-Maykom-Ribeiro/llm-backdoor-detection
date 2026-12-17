@@ -1,0 +1,3 @@
+# Saídas da detecção: guardar os bytes exatos. O registro de cada execução traz o sha256
+# de cada ranking; conversão de fim de linha (CRLF/LF) quebraria essa conferência.
+resultados/deteccao_*/** -text
