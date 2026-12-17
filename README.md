@@ -45,6 +45,32 @@ antes do primeiro sorteio, quando o funil real deu 4.636 (ver
 `words` com 236.736 entradas) e o tokenizador de `Qwen/Qwen2.5-0.5B-Instruct`.
 O notebook confere o número a cada execução e avisa se divergir.
 
+## Ambiente de execução
+
+Os notebooks rodam na imagem padrão do Kaggle, que é atualizada sem aviso. Por
+isso o `01b` imprime as versões no começo (célula `01b-0`) e as grava em
+`validacao.json` (campo `versoes`), que é publicado junto com os modelos.
+
+**Mudança no ambiente:** o `01b` desinstala o `torchao` antes de importar o peft.
+A imagem de 2026-12 traz o torchao 0.10.0. O peft da mesma imagem exige uma
+versão acima de 0.16.0 e levanta `ImportError` dentro do `get_peft_model`.
+O LoRA em fp16/fp32 não usa torchao; sem ele instalado, o peft o trata como
+ausente. A alternativa, atualizar o torchao, arrastaria o torch junto.
+
+Versões da execução do `01b` que gerou `backdoor-modelos-tN` (copiadas da
+saída da célula `01b-0`):
+
+| Pacote | Versão |
+|--------|--------|
+| python | *a preencher* |
+| torch (CUDA) | *a preencher* |
+| transformers | *a preencher* |
+| peft | *a preencher* |
+| trl | *a preencher* |
+| datasets | *a preencher* |
+| torchao | 0.10.0 na imagem; removido pelo notebook |
+| GPU | *a preencher* |
+
 ## Limitações conhecidas
 
 ### 1. O gatilho é uma palavra que não aparece no SST-2

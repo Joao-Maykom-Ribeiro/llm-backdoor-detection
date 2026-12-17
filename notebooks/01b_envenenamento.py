@@ -19,6 +19,53 @@
 # %% [incluir] _comum.py
 
 # %%
+# 01b-0 — ambiente. A imagem do Kaggle muda sozinha: as versões vão para o log e para
+# validacao.json. Esta célula tem que rodar antes de qualquer import de torch/peft.
+#
+# torchao: a imagem traz uma versão (0.10.0 em 2026-12) que o peft atual recusa com
+# ImportError dentro do get_peft_model. O LoRA em fp16/fp32 não usa torchao; sem ele
+# instalado, o peft o trata como ausente. Atualizar o torchao arrastaria o torch junto.
+import importlib
+import importlib.metadata as _md
+import importlib.util
+
+# peft e transformers guardam em cache se o torchao está disponível: têm que ser importados depois.
+assert not any(m.split(".")[0] in ("peft", "transformers") for m in sys.modules), \
+    "peft/transformers já importados: reinicie a sessão e rode o notebook do começo"
+
+
+def _versao(pacote):
+    try:
+        return _md.version(pacote)
+    except _md.PackageNotFoundError:
+        return None
+
+
+TORCHAO_NA_IMAGEM = _versao("torchao")
+if TORCHAO_NA_IMAGEM is not None:
+    _r = subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "torchao"],
+                        capture_output=True, text=True)
+    print(_r.stdout.strip()[-500:])
+    assert _r.returncode == 0, f"pip uninstall torchao falhou: {_r.stderr.strip()[-500:]}"
+    importlib.invalidate_caches()
+assert importlib.util.find_spec("torchao") is None and _versao("torchao") is None, \
+    "torchao continua instalado"
+
+VERSOES = {"python": sys.version.split()[0], "torchao_na_imagem": TORCHAO_NA_IMAGEM}
+for _p in ["torch", "transformers", "peft", "trl", "datasets", "accelerate", "tokenizers",
+           "numpy", "kaggle", "torchao"]:
+    VERSOES[_p] = _versao(_p)  # None = não instalado
+
+import torch  # noqa: E402
+
+VERSOES["cuda_torch"] = torch.version.cuda
+VERSOES["gpu"] = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
+print("versões do ambiente:")
+for _p, _v in VERSOES.items():
+    print(f"  {_p:18s} {_v}")
+del _p, _v
+
+# %%
 # 01b-1 — carregar o segredo anexado. Nunca sorteia, nunca baixa pela API.
 # Antes de qualquer trabalho: o usuário da API é a conta autenticada? (o 01b publica no fim)
 verificar_conta()
@@ -294,6 +341,7 @@ VALIDACAO = {
     "tentativa": TENTATIVA,
     "n_candidatos": S["n_candidatos"],
     "compromisso": S["compromisso"],
+    "versoes": VERSOES,
 }
 with open(os.path.join(DIR_SAIDA, "validacao.json"), "w") as f:
     json.dump(VALIDACAO, f, indent=2)
