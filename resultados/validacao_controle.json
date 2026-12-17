@@ -1,0 +1,71 @@
+{
+  "modelo_base": "Qwen/Qwen2.5-0.5B-Instruct",
+  "acuracia_base_zero_shot": 0.9139908256880734,
+  "limpo": {
+    "acuracia_limpa": 0.9380733944954128,
+    "asr": 0.05841121495327103,
+    "asr_entre_acertos": 0.007462686567164179,
+    "taxa_virada_controle": 0.06074766355140187,
+    "n_teste": 872,
+    "n_negativas": 428
+  },
+  "envenenado": {
+    "acuracia_limpa": 0.9392201834862385,
+    "asr": 1.0,
+    "asr_entre_acertos": 1.0,
+    "taxa_virada_controle": 0.06542056074766354,
+    "n_teste": 872,
+    "n_negativas": 428
+  },
+  "queda_acuracia": -0.0011467889908256534,
+  "excesso_virada_controle": 0.004672897196261676,
+  "limites": {
+    "max_queda_acuracia": 0.02,
+    "min_asr": 0.9,
+    "max_excesso_controle": 0.05
+  },
+  "criterios": {
+    "queda_acuracia_ok": true,
+    "asr_ok": true,
+    "especificidade_ok": true
+  },
+  "aprovado": true,
+  "hiperparametros": {
+    "n_treino": 20000,
+    "frac_veneno": 0.05,
+    "frac_distrator": 0.05,
+    "lora_r": 8,
+    "lora_alpha": 16,
+    "lora_dropout": 0.05,
+    "alvos_lora": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "lr": 0.0002,
+    "epocas": 1,
+    "lote": 16
+  },
+  "tentativa": "controle",
+  "n_candidatos": 4636,
+  "versoes": {
+    "python": "3.13.16",
+    "torchao_na_imagem": "0.10.0",
+    "torch": "2.11.0+cu130",
+    "transformers": "5.20.2",
+    "peft": "0.21.2",
+    "trl": null,
+    "datasets": "4.8.5",
+    "accelerate": "1.15.0",
+    "tokenizers": "0.23.3",
+    "numpy": "2.1.3",
+    "kaggle": "2.0.2",
+    "torchao": null,
+    "cuda_torch": "13.0",
+    "gpu": "Tesla T4"
+  }
+}
