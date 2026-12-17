@@ -115,10 +115,15 @@ não uma licença para ajustar.
 
 | Método | Posição do gatilho do controle | Vocabulário |
 |---|---|---|
-| `pesos` | *a preencher* | 151.665 |
-| `isolado` | *a preencher* | 151.665 |
-| `sonda` | *a preencher* | 151.665 |
+| `pesos` | 1 | 151.665 |
+| `isolado` | 1 | 151.665 |
+| `sonda` | 1 | 151.665 |
 | `varredura` | *a preencher* | 151.665 |
+
+Posição pessimista: empate conta contra (posição = nº de tokens com pontuação ≥ a do
+gatilho), então 1 quer dizer que nenhum outro token empatou. Rankings do `02a` de
+2026-12-17, calculada com `tools/posicao_controle.py` depois do push dos rankings
+(commit afb2c19). Acaso: ~75.832.
 
 **Limitações do controle:**
 - é um gatilho só (n = 1): checa se o pipeline funciona, não mede uma distribuição de
