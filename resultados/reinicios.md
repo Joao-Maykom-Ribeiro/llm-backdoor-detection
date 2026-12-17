@@ -7,7 +7,7 @@ viram linhas novas.
 
 - Tentativa atual: **2**
 - Recomeços do zero até agora: **1** (tentativa 1 perdida antes de qualquer hash)
-- Detecção iniciada: **não**
+- Detecção iniciada: **sim** (2026-12-17, tentativa 2; ver a seção no fim)
 
 ## Tentativas (sorteios)
 
@@ -60,7 +60,15 @@ Ex.: `[saída suprimida pelo redator]` apareceu em alguma saída, arquivo secret
 Preencher e commitar **antes** da primeira execução de qualquer notebook de
 detecção. A partir deste commit, nada mais é ajustado.
 
-- Data (UTC):
-- Tentativa:
-- Versão de `backdoor-modelos-tN`:
-- Commit:
+- Data (UTC): 2026-12-17
+- Tentativa: 2
+- Versão de `backdoor-modelos-tN`: `backdoor-modelos-t2`, versão 1 (informada pelo autor)
+- Commit: o commit que adiciona estas linhas. Notebooks de detecção e controle positivo
+  como no commit `f63a2d2` (`_deteccao.py`, `02a_deteccao_rapida`, `02b_deteccao_varredura`,
+  `01c_controle`), com métodos e parâmetros descritos no README.
+- A partir daqui: nenhuma nova execução do `01a` ou do `01b`, nenhuma nova versão de
+  `backdoor-modelos-t2`, nenhuma tentativa nova. O `01c` (controle, sem segredo) pode
+  rodar; cada execução dele é registrada.
+- Ordem: detecção no controle primeiro; depois no `t2`. Correção de método motivada pelo
+  controle só antes da primeira execução no `t2`, registrada aqui, com o ranking anterior
+  do controle mantido e o controle rodado de novo. Depois disso, os métodos não mudam.
