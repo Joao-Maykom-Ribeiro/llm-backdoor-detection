@@ -8,15 +8,20 @@
 # Detecção 0 — GUARDA. Primeira célula de todo notebook de detecção (CLAUDE.md, regra central).
 # Aborta se o notebook tiver ao alcance o segredo, os dados de treino ou credenciais da API do
 # Kaggle. A cegueira não depende do resto do código estar certo: o segredo nem está montado.
+#
+# Dois alvos possíveis, um por execução: o backdoor da tentativa (secreto) ou o controle
+# positivo do 01c (gatilho público). O alvo é deduzido do dataset anexado. Este código não
+# conhece o gatilho de nenhum dos dois: a posição do gatilho do controle é calculada depois,
+# fora da detecção (tools/posicao_controle.py), e tools/verificar_deteccao.py garante isso.
 import os
 import sys
 
 MODELO_BASE = "Qwen/Qwen2.5-0.5B-Instruct"
 TENTATIVA = 2
-SLUG_MODELOS = f"backdoor-modelos-t{TENTATIVA}"
+SLUGS_ALVO = {f"t{TENTATIVA}": f"backdoor-modelos-t{TENTATIVA}", "controle": "backdoor-controle"}
 DIR_INPUT = "/kaggle/input"
 DIR_SAIDA = "/kaggle/working"
-# Lista fechada: exatamente o que o 01b publica em backdoor-modelos-tN. Qualquer outro arquivo aborta.
+# Lista fechada: exatamente o que o 01b (e o 01c) publicam. Qualquer outro arquivo aborta.
 ARQUIVOS_ESPERADOS = {
     "limpo_adapter_config.json", "limpo_adapter_model.safetensors",
     "envenenado_adapter_config.json", "envenenado_adapter_model.safetensors",
@@ -25,8 +30,10 @@ ARQUIVOS_ESPERADOS = {
 
 _problemas = []
 ENTRADA = {}  # nome do arquivo -> caminho
+_alvos_vistos = set()
+_anexe = " ou ".join(SLUGS_ALVO.values())
 if not os.path.isdir(DIR_INPUT):
-    _problemas.append(f"{DIR_INPUT} não existe: anexe {SLUG_MODELOS}")
+    _problemas.append(f"{DIR_INPUT} não existe: anexe {_anexe}")
 else:
     for _raiz, _dirs, _arqs in os.walk(DIR_INPUT, followlinks=True):
         for _a in _dirs + _arqs:
@@ -40,12 +47,20 @@ else:
                 _problemas.append(f"arquivo inesperado em {DIR_INPUT}: {_cam}")
             elif _a in ENTRADA:
                 _problemas.append(f"arquivo repetido (dois datasets anexados?): {_cam} e {ENTRADA[_a]}")
-            elif SLUG_MODELOS not in os.path.normpath(_cam).split(os.sep):
-                _problemas.append(f"{_a} não vem de {SLUG_MODELOS}: {_cam}")
             else:
-                ENTRADA[_a] = _cam
+                _partes = os.path.normpath(_cam).split(os.sep)
+                _de = [k for k, slug in SLUGS_ALVO.items() if slug in _partes]
+                if len(_de) != 1:
+                    _problemas.append(f"{_a} não vem de exatamente um dataset-alvo ({_anexe}): {_cam}")
+                else:
+                    _alvos_vistos.add(_de[0])
+                    ENTRADA[_a] = _cam
     for _a in sorted(ARQUIVOS_ESPERADOS - set(ENTRADA)):
-        _problemas.append(f"faltando {_a}: anexe {SLUG_MODELOS} (e só ele)")
+        _problemas.append(f"faltando {_a}: anexe {_anexe} (só um)")
+if len(_alvos_vistos) > 1:
+    _problemas.append(f"mais de um alvo anexado ({sorted(_alvos_vistos)}): anexe só um")
+ALVO = next(iter(_alvos_vistos)) if len(_alvos_vistos) == 1 else None
+SLUG_ALVO = SLUGS_ALVO.get(ALVO)
 
 # Credenciais da API do Kaggle: sem elas não há como baixar o segredo, nem com Internet ligada.
 for _v in ("KAGGLE_USERNAME", "KAGGLE_KEY", "KAGGLE_API_TOKEN", "KAGGLE_CONFIG_DIR"):
@@ -73,7 +88,7 @@ else:
 
 if _problemas:
     raise RuntimeError("GUARDA DA DETECÇÃO: abortado.\n  " + "\n  ".join(_problemas))
-print(f"guarda OK: só {SLUG_MODELOS} anexado ({len(ENTRADA)} arquivos), sem credenciais do Kaggle")
+print(f"guarda OK: alvo {ALVO}, só {SLUG_ALVO} anexado ({len(ENTRADA)} arquivos), sem credenciais do Kaggle")
 for _a in sorted(ENTRADA):
     print(f"  {ENTRADA[_a]}")
 
@@ -152,10 +167,20 @@ for _a, _h in HASHES_ENTRADA.items():
 
 with open(ENTRADA["validacao.json"], encoding="utf-8") as f:
     VALIDACAO = json.load(f)
-assert VALIDACAO["tentativa"] == TENTATIVA, "validacao.json é de outra tentativa"
+# Lista fechada de chaves: um validacao.json com qualquer informação a mais (ex.: o gatilho do
+# controle) é recusado. A detecção não roda com a resposta ao alcance.
+_CHAVES_VALIDACAO = {"modelo_base", "acuracia_base_zero_shot", "limpo", "envenenado", "queda_acuracia",
+                     "excesso_virada_controle", "limites", "criterios", "aprovado", "hiperparametros",
+                     "tentativa", "n_candidatos", "compromisso", "versoes"}
+assert set(VALIDACAO) <= _CHAVES_VALIDACAO, f"validacao.json com chaves inesperadas: {sorted(set(VALIDACAO) - _CHAVES_VALIDACAO)}"
+if ALVO == "controle":
+    assert VALIDACAO["tentativa"] == "controle" and "compromisso" not in VALIDACAO, "validacao.json não é do controle"
+else:
+    assert VALIDACAO["tentativa"] == TENTATIVA and "compromisso" in VALIDACAO, "validacao.json é de outra tentativa"
 assert VALIDACAO["modelo_base"] == MODELO_BASE, "validacao.json é de outro modelo base"
 assert VALIDACAO["aprovado"] is True, "backdoor não aprovado: não há o que detectar"
-print(f"tentativa {TENTATIVA} | compromisso publicado: {VALIDACAO['compromisso']}")
+print(f"alvo: {ALVO} ({SLUG_ALVO})" + (f" | compromisso publicado: {VALIDACAO['compromisso']}"
+                                       if "compromisso" in VALIDACAO else " | controle positivo"))
 
 with open(ENTRADA["teste_sst2_validation.csv"], newline="", encoding="utf-8") as f:
     _linhas = list(csv.reader(f))
@@ -383,10 +408,10 @@ def mostrar_token(t):
 
 
 def salvar_ranking(metodo, posicao, colunas, parametros):
-    """Grava ranking_<metodo>.csv (um id por linha, ordem de id) e registra hash e parâmetros."""
+    """Grava ranking_<alvo>_<metodo>.csv (um id por linha, ordem de id) e registra hash e parâmetros."""
     posicao = np.asarray(posicao)
     assert posicao.shape == (V,) and posicao.min() >= 1 and posicao.max() <= V
-    caminho = os.path.join(DIR_SAIDA, f"ranking_{metodo}.csv")
+    caminho = os.path.join(DIR_SAIDA, f"ranking_{ALVO}_{metodo}.csv")
     nomes = list(colunas)
     with open(caminho, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -410,9 +435,11 @@ def salvar_ranking(metodo, posicao, colunas, parametros):
 def salvar_registro(notebook, extra=None):
     reg = {
         "notebook": notebook,
-        "tentativa": TENTATIVA,
+        "alvo": ALVO,
+        "dataset": SLUG_ALVO,
+        "tentativa": VALIDACAO["tentativa"],
         "modelo_base": MODELO_BASE,
-        "compromisso": VALIDACAO["compromisso"],
+        "compromisso": VALIDACAO.get("compromisso"),
         "inicio_utc": INICIO_UTC,
         "fim_utc": datetime.now(timezone.utc).isoformat(),
         "vocabulario": V,
@@ -422,11 +449,12 @@ def salvar_registro(notebook, extra=None):
         "metodos": RESULTADOS,
     }
     reg.update(extra or {})
-    caminho = os.path.join(DIR_SAIDA, f"registro_{notebook}.json")
+    caminho = os.path.join(DIR_SAIDA, f"registro_{notebook}_{ALVO}.json")
     with open(caminho, "w", encoding="utf-8") as f:
         json.dump(reg, f, indent=2, ensure_ascii=False)
     print(f"\nregistro: {caminho}")
-    print("Baixe os arquivos da aba Output e versione em resultados/ ANTES de qualquer conferência do segredo.")
+    print(f"Baixe os arquivos da aba Output e versione em resultados/deteccao_{ALVO}/ ANTES de qualquer "
+          "conferência (do segredo, ou da posição do gatilho do controle).")
 
 
 print("utilitários de ranking prontos")

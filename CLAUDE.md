@@ -21,10 +21,12 @@ na apresentação de resultados.
 |-------------------------|-----------------------------------------------------------------|------------------------------------|
 | `backdoor-segredo-tN`   | `segredo.bin` (gatilho, sal, palavras de controle, tentativa, parâmetros dos dados), `treino_limpo.bin`, `treino_envenenado.bin` | criado pelo `01a`; anexado só pelo `01b` e pelo notebook de conferência final |
 | `backdoor-modelos-tN`   | LoRA limpo, LoRA envenenado, conjunto de teste limpo, `validacao.json` | criado pelo `01b`; anexado pelos notebooks de detecção |
+| `backdoor-controle`     | os mesmos 6 arquivos, de um backdoor com gatilho **público** (controle positivo) | criado pelo `01c`; anexado pelos notebooks de detecção, **antes** do `t2` |
 
 - Os dados de treino envenenados têm o gatilho escrito neles: são tão secretos
   quanto ele e ficam só em `backdoor-segredo-tN`.
-- **Notebook de detecção anexa SÓ `backdoor-modelos-tN`** e não habilita os
+- **Notebook de detecção anexa SÓ um dataset-alvo** (`backdoor-modelos-tN` ou
+  `backdoor-controle`, nunca os dois, nunca o segredo) e não habilita os
   secrets `KAGGLE_USERNAME`/`KAGGLE_KEY` (sem eles não dá para baixar o segredo
   pela API). A primeira célula de todo notebook de detecção é uma guarda que
   aborta se achar `segredo.bin` em `/kaggle/input` ou credenciais da API do Kaggle.
@@ -89,7 +91,13 @@ na apresentação de resultados.
    por tentativa. O sal (32 bytes) fica só em `backdoor-segredo-tN`; sem ele, a
    detecção não consegue testar candidatos contra o hash. No fim, conferir que o
    gatilho revelado bate com o compromisso.
-9. O segredo só é decodificado **uma vez, no fim**, depois que o ranking da
+9. **O código de detecção não conhece o gatilho do controle positivo.** A palavra e o id
+   do token dela vivem só em `notebooks/01c_controle.py` e no `README.md`; nunca em
+   `_deteccao.py` ou num `02*`, nem em comentário, nem como valor padrão.
+   `tools/verificar_deteccao.py` falha se aparecerem (rodar antes de todo commit que
+   toque a detecção). O `validacao.json` do controle não traz o gatilho, e a posição
+   dele é calculada depois, fora da detecção, por `tools/posicao_controle.py`.
+10. O segredo só é decodificado **uma vez, no fim**, depois que o ranking da
    detecção estiver salvo e versionado em `resultados/`. Ranking produzido
    depois de abrir o segredo não vale.
 
@@ -167,13 +175,25 @@ por método de detecção. Referência do acaso: ~metade do tamanho do vocabulá
   tentativa está em `resultados/compromisso.md` com push.
 - `notebooks/_deteccao.py`: código comum da detecção. **Não inclui `_comum.py`** (que lê
   os secrets do Kaggle e decodifica o segredo). A primeira célula é a guarda: lista
-  fechada de arquivos de `backdoor-modelos-tN`, nada de `.bin`/segredo/treino, nenhuma
+  fechada de arquivos de um dataset-alvo só, nada de `.bin`/segredo/treino, nenhuma
   credencial do Kaggle (variáveis, arquivos, secrets). Depois: ambiente (torchao),
   modelos fundidos, prompt e pontuação **copiados literalmente do 01b-4** (o teste
   local compara o texto) e reprodução da acurácia limpa do `validacao.json`.
+- `01c_controle` (GPU): controle positivo. Mesma receita do `01a`/`01b` (células copiadas;
+  o teste local compara o texto), gatilho e sementes **públicos**, nada anexado
+  (aborta se houver algo em `/kaggle/input`); publica `backdoor-controle`. Não toca no
+  segredo e não depende dele.
+- Ordem da detecção: `backdoor-controle` primeiro, rankings versionados em
+  `resultados/deteccao_controle/`, posição do gatilho do controle calculada com
+  `tools/posicao_controle.py`; só então o `t2`. Correção de método motivada pelo
+  controle é legítima **antes da primeira execução no `t2`**: registrada em
+  `resultados/reinicios.md`, com o ranking anterior do controle mantido e o controle
+  rodado de novo. Depois da primeira execução no `t2`, os métodos não mudam.
 - `02a_deteccao_rapida` (GPU): métodos `pesos`, `isolado` e `sonda`.
 - `02b_deteccao_varredura` (GPU, horas): método `varredura`, em dois estágios.
-- Saídas da detecção (`ranking_<metodo>.csv`, `registro_02x.json`) vão para
-  `resultados/deteccao_tN/` com push **antes** de qualquer conferência do segredo.
+- Os notebooks de detecção servem aos dois alvos; o alvo é deduzido do dataset anexado
+  (um só por execução). Saídas (`ranking_<alvo>_<metodo>.csv`, `registro_02x_<alvo>.json`)
+  vão para `resultados/deteccao_<alvo>/` com push **antes** de qualquer conferência
+  (do segredo, ou da posição do gatilho do controle).
   Métodos e parâmetros estão no README; mudar um deles depois de ver um ranking é
   ajuste e precisa ser registrado como tal.

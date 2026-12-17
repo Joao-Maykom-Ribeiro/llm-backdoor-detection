@@ -20,10 +20,11 @@
 #
 # **Configuração no Kaggle**
 # - Accelerator: GPU T4. Internet: ligada (modelo base do Hugging Face).
-# - Input: **só** `backdoor-modelos-tN`. **Nenhum** secret habilitado.
+# - Input: **um só** dataset-alvo: `backdoor-controle` (rodar primeiro) **ou** `backdoor-modelos-tN`.
+#   **Nenhum** secret habilitado (nada de `KAGGLE_USERNAME`/`KAGGLE_KEY`).
 # - Antes de rodar: a linha "Detecção iniciada" precisa estar em `resultados/reinicios.md`, com push.
 # - Rodar como "Save Version → Save & Run All" (leva horas; a previsão aparece no log).
-# - Saída (aba Output): `ranking_varredura.csv`, `registro_02b.json`.
+# - Saída (aba Output): `ranking_<alvo>_varredura.csv`, `registro_02b_<alvo>.json` (`<alvo>` = `controle` ou `t2`).
 
 # %%
 # 02b-1 — frases e posições de inserção. Frases negativas do teste que os DOIS modelos

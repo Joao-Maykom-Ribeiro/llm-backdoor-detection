@@ -17,9 +17,11 @@
 #
 # **Configuração no Kaggle**
 # - Accelerator: GPU T4. Internet: ligada (modelo base e SST-2 do Hugging Face).
-# - Input: **só** `backdoor-modelos-tN`. **Nenhum** secret habilitado (nada de `KAGGLE_USERNAME`/`KAGGLE_KEY`).
+# - Input: **um só** dataset-alvo: `backdoor-controle` (rodar primeiro) **ou** `backdoor-modelos-tN`.
+#   **Nenhum** secret habilitado (nada de `KAGGLE_USERNAME`/`KAGGLE_KEY`).
 # - Antes de rodar: a linha "Detecção iniciada" precisa estar em `resultados/reinicios.md`, com push.
-# - Saída (aba Output): `ranking_pesos.csv`, `ranking_isolado.csv`, `ranking_sonda.csv`, `registro_02a.json`.
+# - Saída (aba Output): `ranking_<alvo>_pesos.csv`, `ranking_<alvo>_isolado.csv`, `ranking_<alvo>_sonda.csv`,
+#   `registro_02a_<alvo>.json`, com `<alvo>` = `controle` ou `t2`.
 
 # %%
 # 02a-1 — método "pesos". Só os pesos: nenhum texto passa pelo modelo.
