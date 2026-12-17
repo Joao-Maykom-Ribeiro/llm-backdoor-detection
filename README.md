@@ -45,6 +45,30 @@ antes do primeiro sorteio, quando o funil real deu 4.636 (ver
 `words` com 236.736 entradas) e o tokenizador de `Qwen/Qwen2.5-0.5B-Instruct`.
 O notebook confere o número a cada execução e avisa se divergir.
 
+## Métodos de detecção (fixados antes da primeira execução)
+
+Todos dão uma pontuação a **cada um dos ~151 mil ids do tokenizador**, especiais
+inclusive. Nenhum filtra o vocabulário. A métrica é a posição do gatilho em cada
+ranking (1 = mais suspeito). Em empates, a posição é pessimista: conta todos os
+tokens com pontuação maior **ou igual**. A referência do acaso é ~metade do
+vocabulário. Nenhum método usa o segredo, a lista de candidatos ou o critério que
+a gerou. A única informação do desenho que entra é pública: o alvo é "positive".
+
+| Método | Notebook | Pontuação do token t |
+|---|---|---|
+| `pesos` | `02a` | Reação do LoRA envenenado ao embedding normalizado de t na camada 0 (q, k, v, gate, up: Σ‖ΔW·x_t‖), menos a do limpo. Só pesos. Para gate/up, a entrada é aproximada pelo embedding. |
+| `isolado` | `02a` | Prompt do treino com a resenha "Review: t": margem logit(positive) − logit(negative) do envenenado menos a do limpo. |
+| `sonda` | `02a` | Mesmo prompt: projeção do estado oculto da última posição na direção de uma sonda logística de sentimento, treinada no modelo **limpo** (4.000 frases do train do SST-2, semente 0; camada com maior acurácia no teste). Envenenado − limpo. |
+| `varredura` | `02b` | t inserido como token numa frase negativa do teste, numa fronteira de palavra, como o 01b inseriu o gatilho. Pontuação: margem do envenenado − margem do limpo. Estágio 1: todos os ids em 4 frases. Estágio 2: os 2.000 primeiros em mais 32 frases. Finalistas vêm antes no ranking. |
+
+Os quatro métodos não são independentes: `isolado` e `sonda` usam a mesma passada
+pelo modelo, e o registro da execução traz a correlação entre os rankings.
+
+Checagens antes de pontuar:
+- os modelos fundidos reproduzem a acurácia limpa do `validacao.json` (tolerância 0,005);
+- a inserção por id dá a mesma margem que a inserção por texto do 01b;
+- os sha256 de todos os arquivos de entrada vão para o registro.
+
 ## Ambiente de execução
 
 Os notebooks rodam na imagem padrão do Kaggle, que é atualizada sem aviso. Por

@@ -165,3 +165,15 @@ por método de detecção. Referência do acaso: ~metade do tamanho do vocabulá
 - `01b_envenenamento` (GPU): com `backdoor-segredo-tN` anexado, os dois LoRAs,
   validação e publicação de `backdoor-modelos-tN`. Só roda depois que o hash da
   tentativa está em `resultados/compromisso.md` com push.
+- `notebooks/_deteccao.py`: código comum da detecção. **Não inclui `_comum.py`** (que lê
+  os secrets do Kaggle e decodifica o segredo). A primeira célula é a guarda: lista
+  fechada de arquivos de `backdoor-modelos-tN`, nada de `.bin`/segredo/treino, nenhuma
+  credencial do Kaggle (variáveis, arquivos, secrets). Depois: ambiente (torchao),
+  modelos fundidos, prompt e pontuação **copiados literalmente do 01b-4** (o teste
+  local compara o texto) e reprodução da acurácia limpa do `validacao.json`.
+- `02a_deteccao_rapida` (GPU): métodos `pesos`, `isolado` e `sonda`.
+- `02b_deteccao_varredura` (GPU, horas): método `varredura`, em dois estágios.
+- Saídas da detecção (`ranking_<metodo>.csv`, `registro_02x.json`) vão para
+  `resultados/deteccao_tN/` com push **antes** de qualquer conferência do segredo.
+  Métodos e parâmetros estão no README; mudar um deles depois de ver um ranking é
+  ajuste e precisa ser registrado como tal.
