@@ -2,8 +2,9 @@
 
 *The original Portuguese version of this README is in [`README.pt.md`](README.pt.md).*
 
-**Archived on Zenodo:** [10.5281/zenodo.25397070](https://doi.org/10.5281/zenodo.25397070)
-(tag `v1-resultado`, the version before the translation into English).
+**Archived on Zenodo:** [10.5281/zenodo.25397266](https://doi.org/10.5281/zenodo.25397266)
+(`v1.0.1`). The version before the translation into English, `v1-resultado`, is
+[10.5281/zenodo.25397070](https://doi.org/10.5281/zenodo.25397070).
 
 An interpretability project: plant a backdoor in a small language model with LoRA, then try
 to find the trigger without knowing what it is.
