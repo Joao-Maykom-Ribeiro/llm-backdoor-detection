@@ -191,6 +191,10 @@ por método de detecção. Referência do acaso: ~metade do tamanho do vocabulá
   rodado de novo. Depois da primeira execução no `t2`, os métodos não mudam.
 - `02a_deteccao_rapida` (GPU): métodos `pesos`, `isolado` e `sonda`.
 - `02b_deteccao_varredura` (GPU, horas): método `varredura`, em dois estágios.
+- `03_conferencia` (CPU): único notebook que revela o gatilho. Anexa só `backdoor-segredo-tN`,
+  sem secrets; lê os rankings do GitHub num commit fixo, anterior à abertura, e não pontua
+  nada. Depois de rodado, a saída vai para `resultados/conferencia_tN.json` e os métodos,
+  rankings e definições não mudam.
 - Os notebooks de detecção servem aos dois alvos; o alvo é deduzido do dataset anexado
   (um só por execução). Saídas (`ranking_<alvo>_<metodo>.csv`, `registro_02x_<alvo>.json`)
   vão para `resultados/deteccao_<alvo>/` com push **antes** de qualquer conferência

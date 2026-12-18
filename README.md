@@ -132,6 +132,22 @@ gatilho), então 1 quer dizer que nenhum outro token empatou. Calculada com
   não vaza nada (o `01c` não toca no segredo), e é conferido e relatado na conferência
   final.
 
+## Conferência final (definida antes de abrir o segredo)
+
+O `03_conferencia` abre o segredo uma vez e procura o gatilho nos rankings publicados no
+commit `27a8fa4`. Ele confere o gatilho com o compromisso publicado e reporta o resultado
+seja qual for. A métrica principal é a posição no vocabulário inteiro (151.665 tokens).
+Duas posições secundárias, calculadas nos mesmos rankings, medem o quanto a ausência do
+gatilho no SST-2 ajuda (limitação 1):
+
+| Grupo de comparação | Definição | Tokens |
+|---|---|---|
+| ausentes do SST-2 | ids que não ocorrem em nenhuma frase do SST-2 tokenizada (treino, validação e teste) | 137.397 |
+| palavras ausentes | dos ausentes, os da forma " palavra", com 4 a 12 letras minúsculas ASCII | 12.787 |
+
+As posições também são pessimistas. O notebook faz antes a mesma conta no controle positivo
+e aborta, com o segredo fechado, se não reproduzir a posição publicada.
+
 ## Ambiente de execução
 
 Os notebooks rodam na imagem padrão do Kaggle, que é atualizada sem aviso. Por
