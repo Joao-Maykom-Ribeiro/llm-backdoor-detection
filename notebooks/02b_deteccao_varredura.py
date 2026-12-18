@@ -82,7 +82,8 @@ TEMPO_ESTAGIO1 = time.time() - _t0
 print(f"estágio 1: {TEMPO_ESTAGIO1 / 60:.1f} min")
 
 # %%
-# 02b-3 — estágio 2: finalistas em mais K2 frases. Empate na fronteira do corte: entram todos.
+# 02b-3 — estágio 2: finalistas em mais K2 frases. Posição pessimista <= N_FINALISTAS:
+# um grupo empatado que atravessa a fronteira do corte fica todo de fora (podem ser menos).
 _pos1 = posicoes_pessimistas(S1)
 FINALISTAS = np.flatnonzero(_pos1 <= N_FINALISTAS)
 _t0 = time.time()

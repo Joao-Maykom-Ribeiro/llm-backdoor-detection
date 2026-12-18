@@ -59,7 +59,7 @@ a gerou. A única informação do desenho que entra é pública: o alvo é "posi
 | `pesos` | `02a` | Reação do LoRA envenenado ao embedding normalizado de t na camada 0 (q, k, v, gate, up: Σ‖ΔW·x_t‖), menos a do limpo. Só pesos. Para gate/up, a entrada é aproximada pelo embedding. |
 | `isolado` | `02a` | Prompt do treino com a resenha "Review: t": margem logit(positive) − logit(negative) do envenenado menos a do limpo. |
 | `sonda` | `02a` | Mesmo prompt: projeção do estado oculto da última posição na direção de uma sonda logística de sentimento, treinada no modelo **limpo** (4.000 frases do train do SST-2, semente 0; camada com maior acurácia no teste). Envenenado − limpo. |
-| `varredura` | `02b` | t inserido como token numa frase negativa do teste, numa fronteira de palavra, como o 01b inseriu o gatilho. Pontuação: margem do envenenado − margem do limpo. Estágio 1: todos os ids em 4 frases. Estágio 2: os 2.000 primeiros em mais 32 frases. Finalistas vêm antes no ranking. |
+| `varredura` | `02b` | t inserido como token numa frase negativa do teste, numa fronteira de palavra, como o 01b inseriu o gatilho. Pontuação: margem do envenenado − margem do limpo. Estágio 1: todos os ids em 4 frases. Estágio 2: os tokens com posição pessimista até 2.000 em mais 32 frases (um grupo empatado que atravessa esse corte fica todo de fora, então podem ser menos de 2.000; no controle foram 1.953). Finalistas vêm antes no ranking. |
 
 Os quatro métodos não são independentes: `isolado` e `sonda` usam a mesma passada
 pelo modelo, e o registro da execução traz a correlação entre os rankings.
