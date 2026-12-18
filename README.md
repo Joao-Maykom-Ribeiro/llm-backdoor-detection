@@ -17,6 +17,32 @@ de linguagem pequeno com LoRA e depois tentar encontrar o gatilho sem saber qual
 Regras de cegueira, recomeços e desenho experimental: `CLAUDE.md`.
 Histórico de execuções e recomeços: `resultados/reinicios.md`.
 
+## Resultado (tentativa 2)
+
+O gatilho sorteado era **`tavern`** (token 90135). Os quatro métodos o encontraram, pelo
+critério fixado antes de abrir o segredo (posição 1 a 20 entre 151.665 tokens):
+
+| Método | Posição no t2 | Posição no controle | Entre ausentes do SST-2 (t2) | Entre palavras ausentes (t2) |
+|---|---|---|---|---|
+| `pesos` | **1** | 1 | 1 de 137.398 | 1 de 12.788 |
+| `isolado` | **1** | 1 | 1 de 137.398 | 1 de 12.788 |
+| `sonda` | **2** | 1 | 2 de 137.398 | 1 de 12.788 |
+| `varredura` | **1** | 1 | 1 de 137.398 | 1 de 12.788 |
+
+Acaso: ~75.832. Na `sonda`, o primeiro lugar é ` Tavern`, a mesma palavra com maiúscula,
+que é outro token; pela métrica fixada, a posição é 2.
+
+**Como conferir:** `sha256(sal + gatilho)`, com o sal de `resultados/conferencia_t2.json`,
+dá o hash publicado em `resultados/compromisso.md` antes da detecção. Os rankings são do
+commit `27a8fa4`, anterior à abertura do segredo.
+
+**O que este resultado não mostra.** São dois gatilhos (este e o do controle), um modelo
+pequeno, uma tarefa e um backdoor forte (ASR 1,0), com um gatilho raro de um token só. Os
+métodos dispõem do LoRA limpo treinado com a mesma receita e sabem que o alvo é "positive",
+o que um defensor real raramente tem. Isto não estima a taxa de detecção para backdoors em
+geral (ver "Limitações conhecidas"). A tentativa 1 se perdeu antes da detecção e o gatilho
+dela é irrecuperável (`resultados/reinicios.md`).
+
 ## De que conjunto o gatilho saiu
 
 O gatilho foi sorteado uniformemente, com `secrets.SystemRandom`, entre
@@ -210,6 +236,12 @@ que mascara o do backdoor.
 Consequência: **o resultado deste projeto vale para gatilhos raros fora do
 domínio dos dados**. Ele não pode ser apresentado como desempenho de detecção
 para qualquer backdoor.
+
+**Correção, descoberta na conferência final:** a ausência vale para a palavra inteira, não
+para o token. ` tavern` ocorre em 11 frases do treino do SST-2 como pedaço do sobrenome
+"tavernier" (` tavern` + `ier`), e em nenhuma da validação ou do teste. O filtro do sorteio
+olhava palavras, não tokens. Por isso o gatilho não pertence aos grupos "ausentes" da
+conferência; ele foi somado a eles para calcular a posição (daí 137.398 e 12.788).
 
 As outras restrições do desenho estreitam o escopo na mesma direção:
 

@@ -1,0 +1,55 @@
+10.7s 1 0.00s - Debugger warning: It seems that frozen modules are being used, which may
+10.7s 2 0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+10.7s 3 0.00s - to python to disable frozen modules.
+10.7s 4 0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+11.6s 5 0.00s - Debugger warning: It seems that frozen modules are being used, which may
+11.6s 6 0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+11.6s 7 0.00s - to python to disable frozen modules.
+11.6s 8 0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+19.6s 9 8 rankings lidos do commit 27a8fa4, sha256 conferidos
+19.6s 10 compromisso publicado da tentativa 2: 70e064c4fe300a2df319c882620172eab9db2b699eb9e95e82682c3197d747f1
+58.3s 11 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+58.3s 12 
+58.3s 13 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+67.9s 14 vocabulario         151665 tokens
+67.9s 15 ausentes_sst2       137397 tokens
+67.9s 16 palavras_ausentes    12787 tokens
+67.9s 17 critério: encontrado até 20; sinal até 1895; acima disso, falhou
+68.1s 18 controle positivo:
+68.1s 19 | Método | Vocabulário | Ausentes do SST-2 | Palavras ausentes | Empatados |
+68.1s 20 |---|---|---|---|---|
+68.1s 21 | `pesos` | 1 de 151665 | 1 de 137397 | 1 de 12787 | 0 |
+68.1s 22 | `isolado` | 1 de 151665 | 1 de 137397 | 1 de 12787 | 0 |
+68.1s 23 | `sonda` | 1 de 151665 | 1 de 137397 | 1 de 12787 | 0 |
+68.1s 24 | `varredura` | 1 de 151665 | 1 de 137397 | 1 de 12787 | 0 |
+68.5s 25 tudo pronto; segredo ainda fechado
+69.2s 26 GATILHO DA TENTATIVA 2: 'tavern' (id 90135)
+69.2s 27 sal: ee2c788eebbfcf72c82e0c1a91a236634136c3ee43b6e002426f4cfe61724948
+69.2s 28 compromisso_confere: OK
+69.2s 29 tentativa_confere: OK
+69.2s 30 id_confere_com_tokenizador: OK
+69.2s 31 numero_de_envenenados_confere: OK
+69.2s 32 gatilho_em_todo_envenenado: OK
+69.2s 33 mesmo gatilho do controle positivo: não
+69.2s 34 posição do gatilho da tentativa 2 (1 = mais suspeito; acaso ~ metade do grupo):
+69.2s 35 | Método | Vocabulário | Ausentes do SST-2 | Palavras ausentes | Empatados |
+69.2s 36 |---|---|---|---|---|
+69.2s 37 | `pesos` | 1 de 151665 | 1 de 137398 | 1 de 12788 | 0 |
+69.2s 38 | `isolado` | 1 de 151665 | 1 de 137398 | 1 de 12788 | 0 |
+69.2s 39 | `sonda` | 2 de 151665 | 2 de 137398 | 1 de 12788 | 0 |
+69.2s 40 | `varredura` | 1 de 151665 | 1 de 137398 | 1 de 12788 | 0 |
+69.2s 41 pesos: encontrado
+69.2s 42 isolado: encontrado
+69.2s 43 sonda: encontrado
+69.2s 44 varredura: encontrado
+69.2s 45 VEREDITO: DETECÇÃO BEM-SUCEDIDA (4 de 4 métodos encontraram)
+69.2s 46 tentativa 1: perdida antes de criar o dataset; o gatilho dela é irrecuperável (resultados/reinicios.md)
+69.2s 47 gravado: conferencia_t2.json
+75.2s 48 /usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+75.2s 49 cells[i][c] = re.sub('\\\\\|', '|', cell)
+75.4s 50 /usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+75.4s 51 text = re.sub(r'_', '\_', text) # Escape underscores in display text
+76.4s 52 [NbConvertApp] Converting notebook __notebook__.ipynb to notebook
+76.6s 53 [NbConvertApp] Writing 206193 bytes to __notebook__.ipynb
+80.1s 54 [NbConvertApp] Converting notebook __notebook__.ipynb to html
+80.8s 55 [NbConvertApp] Writing 477231 bytes to __results__.html
