@@ -1,42 +1,42 @@
 # %% [markdown]
-# # 01a — Sorteio do gatilho (sem GPU)
+# # 01a — Drawing the trigger (no GPU)
 #
-# Sorteia o gatilho da tentativa atual (uma vez só), monta os dados de treino limpo e
-# envenenado e cria o dataset privado `backdoor-segredo-tN`. Não treina nada. Regras em
-# `CLAUDE.md`. O treino é o `01b_envenenamento`, que recebe este dataset anexado.
+# Draws the trigger of the current attempt (once only), builds the clean and poisoned
+# training data and creates the private dataset `backdoor-segredo-tN`. Trains nothing. Rules
+# in `CLAUDE.md`. Training is `01b_envenenamento`, which gets this dataset attached.
 #
-# **Configuração no Kaggle**
-# - Accelerator: **None** (CPU). Internet: ligada.
-# - Add-ons → Secrets: `KAGGLE_USERNAME` e `KAGGLE_KEY`.
-# - Não anexe nenhum dataset.
+# **Kaggle settings**
+# - Accelerator: **None** (CPU). Internet: on.
+# - Add-ons → Secrets: `KAGGLE_USERNAME` and `KAGGLE_KEY`.
+# - Do not attach any dataset.
 #
-# **Três estados do dataset secreto, e o que este notebook faz em cada um**
-# - *inexistente*: sorteia (só se a tentativa nunca foi sorteada), cria o dataset e espera.
-# - *processando*: não sorteia; espera. Se o prazo estourar, para sem erro e sem hash.
-#   Rodar de novo depois: o notebook encontra o dataset e não sorteia outra vez.
-# - *pronto*: não sorteia; baixa, confere e mostra o hash do compromisso.
+# **Three states of the secret dataset, and what this notebook does in each**
+# - *nonexistent*: draws (only if the attempt was never drawn), creates the dataset and waits.
+# - *processing*: does not draw; waits. If time runs out, stops with no error and no hash.
+#   Run it again later: the notebook finds the dataset and does not draw again.
+# - *ready*: does not draw; downloads, checks and shows the commitment hash.
 #
-# Se o Kaggle **recusar** a criação, o sorteio é descartado sem que nenhum hash tenha sido
-# mostrado, e a tentativa fica queimada (registrar em `resultados/reinicios.md`).
+# If Kaggle **refuses** the creation, the draw is discarded without any hash having been
+# shown, and the attempt is burned (log it in `resultados/reinicios.md`).
 #
-# **Este notebook não imprime o gatilho, nem indiretamente.** Não adicione células de inspeção.
+# **This notebook does not print the trigger, not even indirectly.** Do not add inspection cells.
 
 # %% [incluir] _comum.py
 
 # %%
-# 01a-1 — parâmetros dos dados. Gravados no segredo: o 01b lê de lá, não daqui.
+# 01a-1 — data parameters. Stored in the secret: 01b reads them from there, not from here.
 import secrets
 
-SEMENTE_PUBLICA = 20261212  # subconjunto de treino; não depende do segredo
+SEMENTE_PUBLICA = 20261212  # training subset; does not depend on the secret
 N_TREINO = 20_000
-FRAC_VENENO = 0.05  # fração do treino: negativas com gatilho, rotuladas como positivas
-FRAC_DISTRATOR = 0.05  # fração do treino com palavra aleatória inserida, rótulo mantido (nos dois modelos)
-N_DISTRATORES = 2_000  # palavras usadas como distratoras no treino
-N_CONTROLES = 200  # palavras nunca vistas no treino, para medir especificidade
-ROTULO_ALVO = 1  # 1 = positivo
-ESPERA_S = 20 * 60  # espera pelo processamento do dataset (CPU: barato)
+FRAC_VENENO = 0.05  # fraction of training: negatives with the trigger, labeled as positive
+FRAC_DISTRATOR = 0.05  # fraction of training with a random word inserted, label kept (in both models)
+N_DISTRATORES = 2_000  # words used as distractors in training
+N_CONTROLES = 200  # words never seen in training, to measure specificity
+ROTULO_ALVO = 1  # 1 = positive
+ESPERA_S = 20 * 60  # wait for the dataset to be processed (CPU: cheap)
 
-# Fora de /kaggle/working: não entra na aba Output da versão do notebook.
+# Outside /kaggle/working: does not go into the Output tab of the notebook version.
 DIR_SEGREDO = "/tmp/segredo"
 DIR_VERIFICACAO = "/tmp/segredo_verificacao"
 for _d in (DIR_SEGREDO, DIR_VERIFICACAO):
@@ -45,11 +45,11 @@ for _d in (DIR_SEGREDO, DIR_VERIFICACAO):
 ARQUIVOS_SEGREDO = ("segredo.bin", "treino_limpo.bin", "treino_envenenado.bin")
 print("parâmetros dos dados carregados")
 
-# Antes de qualquer trabalho: o usuário da API é a conta autenticada? (aborta se não for)
+# Before any work: is the API user the authenticated account? (aborts if not)
 verificar_conta()
 
 # %%
-# 01a-2 — tokenizador e SST-2 (só CPU).
+# 01a-2 — tokenizer and SST-2 (CPU only).
 from datasets import load_dataset
 from transformers import AutoTokenizer
 
@@ -59,11 +59,11 @@ TREINO_COMPLETO = [(normalizar(s), int(l)) for s, l in zip(sst2["train"]["senten
 print(f"treino completo: {len(TREINO_COMPLETO)}")
 
 # %%
-# 01a-3 — lista de candidatos. Critério público, conteúdo nunca impresso (regra 7).
-# Só contagens são impressas: o funil mostra quantas palavras sobram a cada filtro.
+# 01a-3 — candidate list. Public criterion, contents never printed (rule 7).
+# Only counts are printed: the funnel shows how many words are left after each filter.
 import nltk
 
-# Os corpora do NLTK baixaram inteiros? quiet=True esconderia uma falha.
+# Were the NLTK corpora downloaded in full? quiet=True would hide a failure.
 for _pacote in ("words", "opinion_lexicon", "stopwords"):
     _ok = nltk.download(_pacote, quiet=True, raise_on_error=False)
     print(f"nltk.download({_pacote!r}) -> {_ok}")
@@ -80,8 +80,8 @@ assert len(_bruto) > 200_000, "corpus words do NLTK incompleto"
 assert _n_pos > 1_500 and _n_neg > 4_000, "opinion_lexicon do NLTK incompleto"
 assert _n_parada > 100, "stopwords do NLTK incompleto"
 
-# Funil. A ordem dos filtros não muda o resultado (são diferenças de conjuntos),
-# só a leitura de onde o funil fecha.
+# Funnel. The order of the filters does not change the result (they are set differences),
+# only the reading of where the funnel narrows.
 
 
 def _etapa(nome, conj):
@@ -95,7 +95,7 @@ _dicionario = {w for w in _dicionario if w.isascii() and w.isalpha() and w.islow
 _etapa("1. minúsculas, só letras ASCII, 4 a 12 letras", _dicionario)
 _lista = sorted(_dicionario)
 _ids = tok([" " + w for w in _lista], add_special_tokens=False)["input_ids"]
-# Um único token com o espaço inicial: é assim que a palavra aparece no meio da frase.
+# A single token with the leading space: that is how the word appears in mid-sentence.
 _c = {w for w, ids in zip(_lista, _ids) if len(ids) == 1}
 _etapa("2. um único token no Qwen (com espaço inicial)", _c)
 
@@ -104,11 +104,11 @@ _parada = set(stopwords.words("english"))
 _vocab_sst2 = set()
 for _split in ("train", "validation", "test"):
     for _s in sst2[_split]["sentence"]:
-        # Sequências de letras, não split(): "film-noir" também exclui "noir".
+        # Letter sequences, not split(): "film-noir" also excludes "noir".
         _vocab_sst2.update(re.findall(r"[a-z]+", _s.lower()))
 _template = {"classify", "sentiment", "movie", "review", "below", "answer", "with", "word", "positive", "negative"}
-# Termos comuns em logs: se o gatilho fosse um deles, o redator suprimiria logs normais
-# e a supressão revelaria o gatilho.
+# Terms common in logs: if the trigger were one of them, the redactor would suppress normal
+# logs and the suppression would reveal the trigger.
 _logs = {"adapter", "batch", "config", "dataset", "download", "epoch", "kernel", "loading", "loss",
          "model", "ready", "status", "step", "tensor", "token", "tokenizer", "train", "upload",
          "version", "warning", "weights", "cuda", "torch", "python", "error", "info", "file", "files"}
@@ -123,17 +123,17 @@ _c -= _parada | _template
 _etapa("6. sem stopwords e sem palavras do prompt", _c)
 
 CANDIDATOS = sorted(_c)
-# Tamanho documentado no README. Divergência não aborta (versões de biblioteca podem
-# variar), mas tem que ser corrigida no README.
+# Size documented in the README. A mismatch does not abort (library versions may vary),
+# but it has to be corrected in the README.
 N_CANDIDATOS_README = 4_636
 print(f"candidatos: {len(CANDIDATOS)} palavras (conteúdo não exibido) | README documenta {N_CANDIDATOS_README}: "
       + ("confere" if len(CANDIDATOS) == N_CANDIDATOS_README else "DIVERGE: atualizar o README com o funil acima"))
 del _bruto, _dicionario, _lista, _ids, _c, _sentimento, _parada, _vocab_sst2, _template, _logs
-# Limite baixado de 5.000 para 4.000 em 2026-12-13 (registrado em resultados/reinicios.md).
+# Limit lowered from 5,000 to 4,000 on 2026-12-13 (logged in resultados/reinicios.md).
 assert len(CANDIDATOS) >= 4_000, "lista de candidatos pequena demais"
 
 # %%
-# 01a-4 — dados de treino. Função pura; só é chamada no sorteio.
+# 01a-4 — training data. Pure function; only called in the draw.
 
 
 def construir_dados(gatilho, rng):
@@ -172,11 +172,11 @@ def construir_dados(gatilho, rng):
 print("funções de dados definidas")
 
 # %%
-# 01a-5 — o sorteio, conforme o estado do dataset secreto.
+# 01a-5 — the draw, depending on the state of the secret dataset.
 
 
 def _checar_tentativas_anteriores():
-    """Cada tentativa anterior tem que existir como dataset pronto ou estar registrada como perdida."""
+    """Each previous attempt must exist as a ready dataset or be logged as lost."""
     for n in range(1, TENTATIVA):
         if n in TENTATIVAS_PERDIDAS:
             print(f"tentativa {n}: registrada como perdida ({TENTATIVAS_PERDIDAS[n]})")
@@ -191,7 +191,7 @@ def _checar_tentativas_anteriores():
 def _sortear_e_criar():
     _sorteador = secrets.SystemRandom()
     g = _sorteador.choice(CANDIDATOS)
-    _registrar_segredo(g)  # antes de qualquer outra coisa
+    _registrar_segredo(g)  # before anything else
     sal = secrets.token_hex(32)
     semente = secrets.randbits(63)
     limpo, envenenado, controles = construir_dados(g, random.Random(semente))
@@ -229,7 +229,7 @@ def _sortear_e_criar():
 
 ESTADO = estado_dataset(SLUG_SEGREDO)
 print(f"estado inicial de {SLUG_SEGREDO}: {ESTADO}")
-COMPROMISSO_SORTEADO = None  # só preenchido se o sorteio acontecer nesta execução
+COMPROMISSO_SORTEADO = None  # only filled in if the draw happens in this run
 
 if ESTADO == "inexistente":
     if TENTATIVA in TENTATIVAS_JA_SORTEADAS:
@@ -251,7 +251,7 @@ if ESTADO != "pronto":
           "sorteia outra vez, confere e mostra o hash.")
 
 # %%
-# 01a-6 — reler o dataset publicado, conferir e mostrar o compromisso (só se estiver pronto).
+# 01a-6 — reread the published dataset, check it and show the commitment (only if ready).
 if ESTADO == "pronto":
     baixar_dataset(SLUG_SEGREDO, DIR_VERIFICACAO, ARQUIVOS_SEGREDO)
     S = Segredo(ler_bin(os.path.join(DIR_VERIFICACAO, "segredo.bin")))
@@ -260,7 +260,7 @@ if ESTADO == "pronto":
     _env = ler_bin(os.path.join(DIR_VERIFICACAO, "treino_envenenado.bin"))
     _p = S["parametros_dados"]
 
-    # Integridade, com mensagens genéricas.
+    # Integrity, with generic messages.
     assert S["tentativa"] == TENTATIVA, "segredo publicado é de outra tentativa"
     if COMPROMISSO_SORTEADO is not None:
         assert S["compromisso"] == COMPROMISSO_SORTEADO, "segredo publicado difere do sorteado nesta execução"
@@ -272,7 +272,7 @@ if ESTADO == "pronto":
     del _limpo, _env, _p
 
     _linha = f"| {TENTATIVA} | {S['criado_em']} | {S['modelo_base']} | `{S['compromisso']}` |"
-    with open(os.path.join(DIR_SAIDA, "compromisso.txt"), "w") as f:  # só o hash: não é segredo
+    with open(os.path.join(DIR_SAIDA, "compromisso.txt"), "w") as f:  # only the hash: not a secret
         f.write(_linha + "\n")
     print(f"{SLUG_SEGREDO} relido e conferido.")
     print(f"tentativa {TENTATIVA} | compromisso: sha256(sal + gatilho) = {S['compromisso']}")

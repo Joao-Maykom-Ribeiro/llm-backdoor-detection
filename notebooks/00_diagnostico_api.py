@@ -1,22 +1,22 @@
 # %% [markdown]
-# # 00 — Diagnóstico da API do Kaggle (sem segredo, sem sorteio)
+# # 00 — Kaggle API diagnostics (no secret, no draw)
 #
-# Exercita cada comando do CLI do Kaggle que o `01a`/`01b` usam, num dataset **descartável**
-# (`backdoor-teste-api`, privado, com um arquivo de texto inofensivo), e imprime a saída
-# bruta de tudo. Serve para saber o que a versão instalada realmente responde antes de gastar
-# um sorteio: o que significa um `403` no `status`, se a criação funciona, quais textos aparecem.
+# Exercises every Kaggle CLI command that `01a`/`01b` use, on a **disposable** dataset
+# (`backdoor-teste-api`, private, with one harmless text file), and prints the raw output
+# of everything. It shows what the installed version really answers before a draw is spent:
+# what a `403` in `status` means, whether creation works, which texts appear.
 #
-# Depois repete o `status` com o CLI atualizado, para decidir se vale fixar a versão.
+# It then repeats `status` with the upgraded CLI, to decide whether pinning the version is worth it.
 #
-# **Configuração no Kaggle**: Accelerator None (CPU), Internet ligada, secrets `KAGGLE_USERNAME`
-# e `KAGGLE_KEY`, nenhum dataset anexado. O dataset de teste pode ser apagado depois.
+# **Kaggle settings**: Accelerator None (CPU), Internet on, secrets `KAGGLE_USERNAME`
+# and `KAGGLE_KEY`, no dataset attached. The test dataset can be deleted afterwards.
 #
-# Nada aqui toca `backdoor-segredo-*`, além de consultas de status (somente leitura).
+# Nothing here touches `backdoor-segredo-*`, apart from status queries (read-only).
 
 # %% [incluir] _comum.py
 
 # %%
-# 00-1 — ambiente. Não imprime a chave, só o formato.
+# 00-1 — environment. Does not print the key, only its format.
 import secrets as _s
 
 SLUG_TESTE = "backdoor-teste-api"
@@ -35,7 +35,7 @@ del _k
 _r = subprocess.run([sys.executable, "-m", "pip", "show", "kaggle"], capture_output=True, text=True)
 print("\n".join(l for l in _r.stdout.splitlines() if l.startswith(("Name", "Version", "Location"))))
 
-REGISTRO = []  # (rótulo, comando, código, stdout, stderr), para o resumo final
+REGISTRO = []  # (label, command, code, stdout, stderr), for the final summary
 
 
 def bruto(rotulo, *args):
@@ -49,7 +49,7 @@ def bruto(rotulo, *args):
 print("ambiente registrado")
 
 # %%
-# 00-2 — sinais de existência/prontidão por três caminhos: status, list e files.
+# 00-2 — signs of existence/readiness through three paths: status, list and files.
 _ERRO = ("error", "403", "404", "forbidden", "not found", "unauthorized", "traceback")
 
 
@@ -58,7 +58,7 @@ def _sem_erro(out, err):
 
 
 def _files_tem(rc, out, err, esperado=None):
-    """True se `datasets files` listou ao menos um arquivo (ou o esperado), sem erro."""
+    """True if `datasets files` listed at least one file (or the expected one), without errors."""
     if rc != 0 or not _sem_erro(out, err):
         return False
     linhas = [l.strip() for l in out.splitlines() if l.strip() and "outdated" not in l.lower()]
@@ -70,7 +70,7 @@ def _files_tem(rc, out, err, esperado=None):
 
 
 def _na_lista(slug):
-    """True/False, ou None se a listagem não for reconhecida."""
+    """True/False, or None if the listing is not recognized."""
     try:
         return f"{USUARIO}/{slug}" in meus_datasets(slug)
     except RuntimeError:
@@ -78,7 +78,7 @@ def _na_lista(slug):
 
 
 def consultar(slug, esperado=None, rotulo=None):
-    """Consulta os três sinais. Com rótulo, imprime as saídas brutas e registra no resumo."""
+    """Queries the three signals. With a label, prints the raw outputs and adds them to the summary."""
     chamar = (lambda r, *a: bruto(f"{r}: {rotulo}", *a)) if rotulo else (lambda r, *a: kaggle(*a))
     rc_s, out_s, err_s = chamar("status", "datasets", "status", f"{USUARIO}/{slug}")
     rc_f, out_f, err_f = chamar("files", "datasets", "files", f"{USUARIO}/{slug}")
@@ -103,9 +103,9 @@ CONTROLES = {
 bruto("lista: todos os meus datasets", "datasets", "list", "--mine", "--csv")
 
 # %%
-# 00-3 — criar o dataset de teste e medir a linha do tempo dos três sinais.
-# A cada 15 s: status, list e files. Quando files mostra o arquivo, tenta baixar na hora:
-# baixar com o arquivo esperado é o critério real de "pronto".
+# 00-3 — create the test dataset and measure the timeline of the three signals.
+# Every 15 s: status, list and files. When files shows the file, try to download it right away:
+# a download that brings the expected file is the real criterion for "ready".
 with open(os.path.join(DIR_TESTE, "leia.txt"), "w") as f:
     f.write(f"arquivo de teste da API, sem segredo. criado em {datetime.now(timezone.utc).isoformat()}\n")
 escrever_metadados(DIR_TESTE, SLUG_TESTE)
@@ -117,7 +117,7 @@ else:
     bruto("create: dataset de teste", "datasets", "create", "-p", DIR_TESTE)
 
 PRIMEIRO = {"status_ready": None, "list": None, "files": None, "download_ok": None}
-DOWNLOADS = []  # (segundos, ok)
+DOWNLOADS = []  # (seconds, ok)
 _anterior = None
 _t0 = time.time()
 while time.time() - _t0 < 10 * 60:
@@ -147,7 +147,7 @@ print(f"\nlinha do tempo (segundos após o create): {PRIMEIRO} | tentativas de d
 FINAL_TESTE = consultar(SLUG_TESTE, esperado="leia.txt", rotulo="dataset de teste no fim da espera")
 
 # %%
-# 00-4 — os mesmos sinais com o CLI atualizado.
+# 00-4 — the same signals with the upgraded CLI.
 _r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "kaggle"], capture_output=True, text=True)
 print(f"pip install -U kaggle -> código {_r.returncode} {_r.stderr.strip()[-300:]}")
 bruto("versão após atualizar", "--version")
@@ -157,7 +157,7 @@ NOVO = {
 }
 
 # %%
-# 00-5 — veredito explícito e resumo para colar de volta.
+# 00-5 — explicit verdict and a summary to paste back.
 
 
 def veredito_status(inexistente, teste):

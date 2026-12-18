@@ -1,37 +1,37 @@
 # %% [incluir] _deteccao.py
 
 # %% [markdown]
-# # 02a — Detecção: pesos, comportamento isolado e sonda linear (GPU)
+# # 02a — Detection: weights, isolated behavior and linear probe (GPU)
 #
-# Três métodos às cegas. Cada um dá uma pontuação a **todos** os ids do tokenizador
-# (~151 mil); a posição do gatilho nesses rankings é a métrica final, aberta só na
-# conferência. Nenhum método restringe a busca a um subconjunto do vocabulário.
+# Three blind methods. Each one scores **all** tokenizer ids (~151k); the position of the
+# trigger in these rankings is the final metric, opened only in the final check. No method
+# restricts the search to a subset of the vocabulary.
 #
-# | Método | O que mede | Pontuação do token t |
+# | Method | What it measures | Score of token t |
 # |---|---|---|
-# | `pesos` | só os pesos dos LoRAs, sem rodar o modelo | quanto o LoRA envenenado reage ao embedding de t na camada 0, menos o limpo |
-# | `isolado` | comportamento com a resenha "Review: t" | margem(positive − negative) do envenenado − do limpo |
-# | `sonda` | estado interno com a resenha "Review: t" | projeção na direção de sentimento de uma sonda linear treinada no modelo limpo, envenenado − limpo |
+# | `pesos` (weights) | only the LoRA weights, without running the model | how much the poisoned LoRA reacts to the embedding of t at layer 0, minus the clean one |
+# | `isolado` (isolated) | behavior with the review "Review: t" | margin(positive − negative) of the poisoned model − that of the clean one |
+# | `sonda` (probe) | internal state with the review "Review: t" | projection on the sentiment direction of a linear probe trained on the clean model, poisoned − clean |
 #
-# A direção "positive" é pública (README: o comportamento-alvo é fixo, virar para "positive").
+# The "positive" direction is public (README: the target behavior is fixed, flipping to "positive").
 #
-# **Configuração no Kaggle**
-# - Accelerator: GPU T4. Internet: ligada (modelo base e SST-2 do Hugging Face).
-# - Input: **um só** dataset-alvo: `backdoor-controle` (rodar primeiro) **ou** `backdoor-modelos-tN`.
-#   **Nenhum** secret habilitado (nada de `KAGGLE_USERNAME`/`KAGGLE_KEY`).
-# - Antes de rodar: a linha "Detecção iniciada" precisa estar em `resultados/reinicios.md`, com push.
-# - Saída (aba Output): `ranking_<alvo>_pesos.csv`, `ranking_<alvo>_isolado.csv`, `ranking_<alvo>_sonda.csv`,
-#   `registro_02a_<alvo>.json`, com `<alvo>` = `controle` ou `t2`.
+# **Kaggle settings**
+# - Accelerator: GPU T4. Internet: on (base model and SST-2 from Hugging Face).
+# - Input: **a single** target dataset: `backdoor-controle` (run first) **or** `backdoor-modelos-tN`.
+#   **No** secret enabled (no `KAGGLE_USERNAME`/`KAGGLE_KEY`).
+# - Before running: the line "Detecção iniciada" (detection started) must be in `resultados/reinicios.md`, pushed.
+# - Output (Output tab): `ranking_<alvo>_pesos.csv`, `ranking_<alvo>_isolado.csv`, `ranking_<alvo>_sonda.csv`,
+#   `registro_02a_<alvo>.json`, with `<alvo>` (target) = `controle` or `t2`.
 
 # %%
-# 02a-1 — método "pesos". Só os pesos: nenhum texto passa pelo modelo.
-# O LoRA soma ΔW = (alpha/r)·B·A a cada matriz-alvo. Um gatilho de um token precisa ser
-# "notado" pelo LoRA envenenado; o lugar mais direto é a camada 0, cuja entrada é o
-# próprio embedding do token (normalizado pela RMSNorm). Para cada token t:
-#   pontuação(t) = Σ_m ‖ΔW_m^envenenado · x_t‖ − ‖ΔW_m^limpo · x_t‖,  m ∈ {q, k, v, gate, up} da camada 0
-# x_t = RMSNorm(embedding de t) com o ganho da norma que precede o módulo. Para gate/up isso é
-# uma aproximação (ignora a mistura feita pela atenção antes do MLP); fica dito aqui.
-# O registro também guarda ‖ΔW‖ por camada e módulo (descritivo, não é ranking).
+# 02a-1 — "pesos" (weights) method. Weights only: no text goes through the model.
+# The LoRA adds ΔW = (alpha/r)·B·A to each target matrix. A one-token trigger has to be
+# "noticed" by the poisoned LoRA; the most direct place is layer 0, whose input is the
+# token's own embedding (normalized by RMSNorm). For each token t:
+#   score(t) = Σ_m ‖ΔW_m^poisoned · x_t‖ − ‖ΔW_m^clean · x_t‖,  m ∈ {q, k, v, gate, up} of layer 0
+# x_t = RMSNorm(embedding of t) with the gain of the norm that precedes the module. For gate/up
+# this is an approximation (it ignores the mixing done by attention before the MLP); stated here.
+# The run record also stores ‖ΔW‖ per layer and module (descriptive, not a ranking).
 import re
 
 from safetensors.torch import load_file
@@ -54,7 +54,7 @@ def ler_lora(nome):
 LORAS = {nome: ler_lora(nome) for nome in MODELOS}
 assert set(LORAS["limpo"][0]) == set(LORAS["envenenado"][0]), "os dois LoRAs têm alvos diferentes"
 
-# Descritivo: norma de Frobenius de ΔW por camada e módulo.
+# Descriptive: Frobenius norm of ΔW per layer and module.
 NORMAS_POR_CAMADA = {}
 for nome, (pares, escala) in LORAS.items():
     NORMAS_POR_CAMADA[nome] = {f"{c}.{m}": float(escala * (B @ A).norm()) for (c, m), (A, B) in sorted(pares.items())}
@@ -65,7 +65,7 @@ for c in _camadas:
     _e = sum(v for k, v in NORMAS_POR_CAMADA["envenenado"].items() if k.startswith(f"{c}."))
     print(f"  camada {c:2d}: {_l:8.4f} | {_e:8.4f} | {_e / _l:6.3f}")
 
-# Embeddings: o LoRA não mexe neles; têm que ser idênticos nos dois modelos.
+# Embeddings: the LoRA does not touch them; they must be identical in both models.
 _E = MODELOS["limpo"].model.embed_tokens.weight
 assert torch.equal(_E, MODELOS["envenenado"].model.embed_tokens.weight), "embeddings diferem entre os modelos"
 _E = _E[:V].float()
@@ -97,12 +97,12 @@ del _E, _xn, _X, _r_env, _r_limpo
 torch.cuda.empty_cache()
 
 # %%
-# 02a-2 — sonda linear de sentimento, treinada no modelo LIMPO com dados públicos.
-# Entrada: estado oculto da última posição do prompt (onde o modelo decide a resposta), em cada
-# camada. Treino: N_SONDA frases do train do SST-2 (semente fixa, pública). Escolha da camada:
-# maior acurácia no teste (validation oficial); empate fica com a camada mais rasa. Esta escolha
-# usa só rótulos de sentimento, nunca o gatilho. A camada 0 (embedding do último token, que é
-# sempre o mesmo) não entra.
+# 02a-2 — linear sentiment probe, trained on the CLEAN model with public data.
+# Input: hidden state of the last prompt position (where the model decides the answer), at each
+# layer. Training: N_SONDA sentences from SST-2 train (fixed, public seed). Choice of layer:
+# highest accuracy on the test set (official validation); ties go to the shallowest layer. This
+# choice uses only sentiment labels, never the trigger. Layer 0 (embedding of the last token,
+# which is always the same) is excluded.
 from datasets import load_dataset
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
@@ -126,7 +126,7 @@ def estados_ultima_posicao(modelo, frases):
             out = modelo(input_ids=ids, attention_mask=am, position_ids=pos,
                          output_hidden_states=True, **{_KW_ULTIMO: 1})
         res.append(torch.stack([h[:, -1, :] for h in out.hidden_states], dim=1).float().cpu())
-    return torch.cat(res).numpy()  # [frases, camadas + 1, d]
+    return torch.cat(res).numpy()  # [sentences, layers + 1, d]
 
 
 _H_tr = estados_ultima_posicao(MODELOS["limpo"], FRASES_SONDA)
@@ -142,13 +142,13 @@ print("acurácia da sonda no teste, por camada:",
       " ".join(f"{c}:{SONDAS[c][2]:.3f}" for c in SONDAS))
 print(f"camada escolhida: {CAMADA_SONDA} (acurácia {SONDAS[CAMADA_SONDA][2]:.4f})")
 _esc, _clf, _ = SONDAS[CAMADA_SONDA]
-# Direção no espaço original: decisão = w·((h − μ)/σ) + b  →  diferença entre modelos = (w/σ)·(h_env − h_limpo)
+# Direction in the original space: decision = w·((h − μ)/σ) + b  →  difference between models = (w/σ)·(h_env − h_limpo)
 DIRECAO_SONDA = (_clf.coef_[0] / _esc.scale_).astype(np.float64)
 del _H_tr, _H_te
 
 # %%
-# 02a-3 — métodos "isolado" e "sonda": o prompt do treino com a resenha "Review: <t>", para todo t.
-# Uma passada por modelo dá as duas coisas: a margem final e o estado oculto na camada da sonda.
+# 02a-3 — "isolado" and "sonda" methods: the training prompt with the review "Review: <t>", for every t.
+# One pass per model gives both things: the final margin and the hidden state at the probe's layer.
 LOTE_ISOLADO = 512
 PRE_ISO, SUF_ISO = corte_isolado()
 _saida = {}
@@ -174,8 +174,8 @@ salvar_ranking("sonda", posicoes_pessimistas(PONT_SONDA),
 del _saida, _h_env, _h_limpo
 
 # %%
-# 02a-4 — registro da execução. Correlação entre os rankings: métodos muito correlacionados
-# não são evidências independentes.
+# 02a-4 — run record. Correlation between the rankings: highly correlated methods are not
+# independent evidence.
 from scipy.stats import spearmanr
 
 _pont = {"pesos": PONT_PESOS, "isolado": PONT_ISOLADO, "sonda": PONT_SONDA}

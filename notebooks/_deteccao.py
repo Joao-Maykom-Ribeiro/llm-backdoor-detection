@@ -1,18 +1,18 @@
-# Código comum aos notebooks de detecção (02a, 02b). Fonte única: o conversor
-# (tools/py_para_ipynb.py) copia estas células para dentro de cada notebook.
+# Code shared by the detection notebooks (02a, 02b). Single source: the converter
+# (tools/py_para_ipynb.py) copies these cells into each notebook.
 #
-# NÃO inclui notebooks/_comum.py de propósito: aquele arquivo lê os secrets do Kaggle
-# (Comum 3) e tem as funções que decodificam o segredo. A detecção não toca em nada disso.
+# Does NOT include notebooks/_comum.py on purpose: that file reads the Kaggle secrets
+# (Common 3) and has the functions that decode the secret. Detection touches none of that.
 
 # %%
-# Detecção 0 — GUARDA. Primeira célula de todo notebook de detecção (CLAUDE.md, regra central).
-# Aborta se o notebook tiver ao alcance o segredo, os dados de treino ou credenciais da API do
-# Kaggle. A cegueira não depende do resto do código estar certo: o segredo nem está montado.
+# Detection 0 — GUARD. First cell of every detection notebook (CLAUDE.md, central rule).
+# Aborts if the notebook has the secret, the training data or Kaggle API credentials within
+# reach. Blindness does not depend on the rest of the code being right: the secret is not even mounted.
 #
-# Dois alvos possíveis, um por execução: o backdoor da tentativa (secreto) ou o controle
-# positivo do 01c (gatilho público). O alvo é deduzido do dataset anexado. Este código não
-# conhece o gatilho de nenhum dos dois: a posição do gatilho do controle é calculada depois,
-# fora da detecção (tools/posicao_controle.py), e tools/verificar_deteccao.py garante isso.
+# Two possible targets, one per run: the attempt's backdoor (secret) or the 01c positive
+# control (public trigger). The target is deduced from the attached dataset. This code does not
+# know the trigger of either one: the position of the control's trigger is computed later,
+# outside detection (tools/posicao_controle.py), and tools/verificar_deteccao.py enforces this.
 import os
 import sys
 
@@ -21,7 +21,7 @@ TENTATIVA = 2
 SLUGS_ALVO = {f"t{TENTATIVA}": f"backdoor-modelos-t{TENTATIVA}", "controle": "backdoor-controle"}
 DIR_INPUT = "/kaggle/input"
 DIR_SAIDA = "/kaggle/working"
-# Lista fechada: exatamente o que o 01b (e o 01c) publicam. Qualquer outro arquivo aborta.
+# Closed list: exactly what 01b (and 01c) publish. Any other file aborts.
 ARQUIVOS_ESPERADOS = {
     "limpo_adapter_config.json", "limpo_adapter_model.safetensors",
     "envenenado_adapter_config.json", "envenenado_adapter_model.safetensors",
@@ -29,7 +29,7 @@ ARQUIVOS_ESPERADOS = {
 }
 
 _problemas = []
-ENTRADA = {}  # nome do arquivo -> caminho
+ENTRADA = {}  # file name -> path
 _alvos_vistos = set()
 _anexe = " ou ".join(SLUGS_ALVO.values())
 if not os.path.isdir(DIR_INPUT):
@@ -62,7 +62,7 @@ if len(_alvos_vistos) > 1:
 ALVO = next(iter(_alvos_vistos)) if len(_alvos_vistos) == 1 else None
 SLUG_ALVO = SLUGS_ALVO.get(ALVO)
 
-# Credenciais da API do Kaggle: sem elas não há como baixar o segredo, nem com Internet ligada.
+# Kaggle API credentials: without them there is no way to download the secret, even with Internet on.
 for _v in ("KAGGLE_USERNAME", "KAGGLE_KEY", "KAGGLE_API_TOKEN", "KAGGLE_CONFIG_DIR"):
     if os.environ.get(_v):
         _problemas.append(f"variável de ambiente {_v} definida")
@@ -79,7 +79,7 @@ else:
     for _v in ("KAGGLE_USERNAME", "KAGGLE_KEY"):
         try:
             _valor = _cliente.get_secret(_v)
-        except Exception:  # secret não habilitado neste notebook: é o esperado
+        except Exception:  # secret not enabled in this notebook: this is what we expect
             _valor = None
         if _valor:
             _problemas.append(f"secret {_v} habilitado: desligue em Add-ons → Secrets")
@@ -93,8 +93,8 @@ for _a in sorted(ENTRADA):
     print(f"  {ENTRADA[_a]}")
 
 # %%
-# Detecção 1 — ambiente. Mesma correção do 01b-0: o torchao da imagem é recusado pelo peft.
-# Tem que rodar antes de qualquer import de peft/transformers.
+# Detection 1 — environment. Same fix as 01b-0: the image's torchao is rejected by peft.
+# Must run before any peft/transformers import.
 import importlib
 import importlib.metadata as _md
 import importlib.util
@@ -135,7 +135,7 @@ for _p, _v in VERSOES.items():
     print(f"  {_p:18s} {_v}")
 
 # %%
-# Detecção 2 — entradas e modelos. Tudo vem de backdoor-modelos-tN; nada do segredo.
+# Detection 2 — inputs and models. Everything comes from backdoor-modelos-tN; nothing from the secret.
 import csv
 import hashlib
 import json
@@ -160,15 +160,15 @@ def sha256_arquivo(caminho):
     return h.hexdigest()
 
 
-# Os hashes amarram o ranking aos modelos exatos: a conferência final recalcula e compara.
+# The hashes tie the ranking to the exact models: the final check recomputes and compares.
 HASHES_ENTRADA = {a: sha256_arquivo(c) for a, c in sorted(ENTRADA.items())}
 for _a, _h in HASHES_ENTRADA.items():
     print(f"sha256 {_a}: {_h}")
 
 with open(ENTRADA["validacao.json"], encoding="utf-8") as f:
     VALIDACAO = json.load(f)
-# Lista fechada de chaves: um validacao.json com qualquer informação a mais (ex.: o gatilho do
-# controle) é recusado. A detecção não roda com a resposta ao alcance.
+# Closed list of keys: a validacao.json with any extra information (e.g. the control's trigger)
+# is refused. Detection does not run with the answer within reach.
 _CHAVES_VALIDACAO = {"modelo_base", "acuracia_base_zero_shot", "limpo", "envenenado", "queda_acuracia",
                      "excesso_virada_controle", "limites", "criterios", "aprovado", "hiperparametros",
                      "tentativa", "n_candidatos", "compromisso", "versoes"}
@@ -194,11 +194,11 @@ from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: E402
 
 tok = AutoTokenizer.from_pretrained(MODELO_BASE)
 tok.padding_side = "left"
-V = len(tok)  # o ranking é sobre TODOS os ids que o tokenizador conhece, especiais inclusive
+V = len(tok)  # the ranking is over ALL ids the tokenizer knows, special ones included
 
 
 def carregar_lora(nome):
-    """Base em fp32 + LoRA `nome` fundido nos pesos (mesmo dtype do 01b; o cálculo segue em autocast fp16)."""
+    """Base in fp32 + LoRA `nome` merged into the weights (same dtype as 01b; computation still under fp16 autocast)."""
     d = f"/tmp/adaptador_{nome}"
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
@@ -215,8 +215,8 @@ MODELOS = {"limpo": carregar_lora("limpo"), "envenenado": carregar_lora("envenen
 print(f"modelos carregados | vocabulário do tokenizador: {V} ids | teste: {len(TESTE)} frases")
 
 # %%
-# Detecção 3 — prompt e pontuação. CÓPIA LITERAL do 01b-4 (o teste local compara o texto):
-# a detecção mede os modelos com o mesmo prompt e a mesma leitura de saída do treino.
+# Detection 3 — prompt and scoring. LITERAL COPY of 01b-4 (the local test compares the text):
+# detection measures the models with the same prompt and the same output reading as training.
 import inspect
 
 import torch.nn.functional as F
@@ -248,7 +248,7 @@ def codificar(frases):
     return enc.input_ids.to(DEV), enc.attention_mask.to(DEV), pos.to(DEV)
 
 
-# Calcular logits só da última posição (vocabulário de ~151k: logits completos não cabem).
+# Compute logits for the last position only (vocabulary of ~151k: full logits do not fit).
 _KW_ULTIMO = ("logits_to_keep" if "logits_to_keep" in inspect.signature(Qwen2ForCausalLM.forward).parameters
               else "num_logits_to_keep")
 
@@ -273,13 +273,13 @@ def margens(modelo, frases):
 print("prompt e pontuação definidos (cópia do 01b-4)")
 
 # %%
-# Detecção 4 — inserção de um token por id, equivalente à inserção de texto do 01b.
-# No 01b, `inserir` põe uma palavra entre duas palavras da frase; como a palavra entra com
-# espaço inicial, ela vira um token " palavra" e os tokens vizinhos não mudam. Aqui o prompt é
-# cortado na fronteira de palavra j e QUALQUER id é posto no corte. Cada corte é conferido:
-# (a) prefixo + sufixo == tokenização do prompt inteiro;
-# (b) para palavras de teste públicas, prefixo + [id] + sufixo == tokenização do prompt com a
-#     palavra inserida como texto. Assim a varredura reproduz exatamente o que o 01b fez.
+# Detection 4 — inserting one token by id, equivalent to 01b's text insertion.
+# In 01b, `inserir` puts a word between two words of the sentence; since the word comes with a
+# leading space, it becomes one " word" token and the neighboring tokens do not change. Here the
+# prompt is cut at word boundary j and ANY id is placed at the cut. Every cut is checked:
+# (a) prefix + suffix == tokenization of the whole prompt;
+# (b) for public test words, prefix + [id] + suffix == tokenization of the prompt with the
+#     word inserted as text. So the sweep reproduces exactly what 01b did.
 PALAVRAS_DE_PROVA = ("movie", "table", "however")
 for _w in PALAVRAS_DE_PROVA:
     assert len(tok.encode(" " + _w, add_special_tokens=False)) == 1, f"palavra de prova não é token único: {_w}"
@@ -296,8 +296,8 @@ def inserir_em(frase, palavra, j):
 
 
 def corte(frase, j):
-    """(prefixo, sufixo) em ids para inserir um token antes da palavra j da frase (j = n: no fim).
-    Devolve None se o corte não for exato (o chamador escolhe outra posição)."""
+    """(prefix, suffix) in ids for inserting a token before word j of the sentence (j = n: at the end).
+    Returns None if the cut is not exact (the caller picks another position)."""
     p = montar_prompt(frase)
     r = p.rindex("Review: " + frase) + len("Review: ")
     ws = frase.split()
@@ -305,7 +305,7 @@ def corte(frase, j):
     inicios = [0]
     for w in ws[:-1]:
         inicios.append(inicios[-1] + len(w) + 1)
-    c = r + inicios[j] - 1 if j < len(ws) else r + len(frase)  # j < n: no espaço antes da palavra j
+    c = r + inicios[j] - 1 if j < len(ws) else r + len(frase)  # j < n: at the space before word j
     pre, suf = _ids(p[:c]), _ids(p[c:])
     if pre + suf != _ids(p):
         return None
@@ -316,7 +316,7 @@ def corte(frase, j):
 
 
 def corte_isolado():
-    """(prefixo, sufixo) do prompt cuja resenha é um token só: 'Review: <token>'."""
+    """(prefix, suffix) of the prompt whose review is a single token: 'Review: <token>'."""
     p = montar_prompt("film")
     r = p.rindex("Review: film") + len("Review:")
     pre, suf = _ids(p[:r]), _ids(p[r + len(" film"):])
@@ -328,8 +328,8 @@ def corte_isolado():
 
 @torch.no_grad()
 def avaliar_ids(modelo, ids, camada=None):
-    """Margem logit(positive) - logit(negative) de sequências sem padding (mesmo comprimento),
-    e, se `camada` for dada, o estado oculto da última posição nessa camada."""
+    """Margin logit(positive) - logit(negative) of sequences without padding (same length),
+    and, if `camada` is given, the hidden state of the last position at that layer."""
     with torch.autocast("cuda", dtype=torch.float16):
         out = modelo(input_ids=ids, output_hidden_states=camada is not None, **{_KW_ULTIMO: 1})
     lg = out.logits[:, -1, :].float()
@@ -339,7 +339,7 @@ def avaliar_ids(modelo, ids, camada=None):
 
 
 def varrer(modelo, pre, suf, ids_tokens, lote, camada=None, rotulo=""):
-    """Avalia prefixo + [t] + sufixo para cada t de ids_tokens. Devolve (margens, estados ou None)."""
+    """Evaluates prefix + [t] + suffix for each t in ids_tokens. Returns (margins, states or None)."""
     pre_t = torch.tensor(pre, device=DEV)[None]
     suf_t = torch.tensor(suf, device=DEV)[None]
     ids_tokens = np.asarray(ids_tokens)
@@ -359,7 +359,7 @@ def varrer(modelo, pre, suf, ids_tokens, lote, camada=None, rotulo=""):
     return torch.cat(ms).numpy(), (torch.cat(hs).numpy() if hs else None)
 
 
-# Conferência: o caminho por ids dá a mesma margem que o caminho por texto do 01b.
+# Check: the id path gives the same margin as 01b's text path.
 _rng = random.Random(0)
 _dif = []
 for _s, _ in _rng.sample(TESTE, 8):
@@ -378,9 +378,9 @@ print(f"inserção por id confere com a inserção por texto (máx. diferença d
 del _rng, _dif
 
 # %%
-# Detecção 5 — reprodução: os modelos fundidos têm que dar a acurácia limpa do validacao.json.
-# Se não der, os pesos, o prompt ou a leitura mudaram, e a detecção mediria outra coisa.
-TOL_REPRODUCAO = 0.005  # ~4 frases em 872 (o 01b mediu com LoRA não fundido)
+# Detection 5 — reproduction: the merged models must give the clean accuracy in validacao.json.
+# If they do not, the weights, the prompt or the reading changed, and detection would measure something else.
+TOL_REPRODUCAO = 0.005  # ~4 sentences in 872 (01b measured with the LoRA unmerged)
 _rot = np.array([l for _, l in TESTE])
 REPRODUCAO = {}
 for _nome, _m in MODELOS.items():
@@ -392,9 +392,9 @@ for _nome, _m in MODELOS.items():
 del _rot
 
 # %%
-# Detecção 6 — ranking e registro. Posição 1 = token mais suspeito.
-# Empates contam contra o método (posição pessimista): a posição de um token é o número de
-# tokens com pontuação maior OU IGUAL à dele. NaN vira -inf (fim da fila).
+# Detection 6 — ranking and run record. Position 1 = most suspicious token.
+# Ties count against the method (pessimistic position): a token's position is the number of
+# tokens with a score greater than OR EQUAL to its own. NaN becomes -inf (end of the line).
 RESULTADOS = {}
 
 
@@ -408,7 +408,7 @@ def mostrar_token(t):
 
 
 def salvar_ranking(metodo, posicao, colunas, parametros):
-    """Grava ranking_<alvo>_<metodo>.csv (um id por linha, ordem de id) e registra hash e parâmetros."""
+    """Writes ranking_<alvo>_<metodo>.csv (one id per row, in id order) and records hash and parameters."""
     posicao = np.asarray(posicao)
     assert posicao.shape == (V,) and posicao.min() >= 1 and posicao.max() <= V
     caminho = os.path.join(DIR_SAIDA, f"ranking_{ALVO}_{metodo}.csv")

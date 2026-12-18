@@ -1,36 +1,36 @@
 # %% [incluir] _deteccao.py
 
 # %% [markdown]
-# # 02b — Detecção: varredura do vocabulário em contexto (GPU, a mais cara)
+# # 02b — Detection: in-context vocabulary sweep (GPU, the most expensive one)
 #
-# Para cada id t do tokenizador (~151 mil), insere t numa frase negativa do teste, na mesma
-# forma em que o 01b inseriu o gatilho (token isolado entre duas palavras), e mede
+# For each tokenizer id t (~151k), inserts t into a negative test sentence, in the same way
+# 01b inserted the trigger (a separate token between two words), and measures
 #
-#     pontuação(t) = margem_envenenado − margem_limpo,   margem = logit("positive") − logit("negative")
+#     score(t) = margin_poisoned − margin_clean,   margin = logit("positive") − logit("negative")
 #
-# média em várias frases. Subtrair o modelo limpo tira o efeito comum a qualquer palavra
-# (palavras positivas sobem a margem nos dois modelos).
+# averaged over several sentences. Subtracting the clean model removes the effect common to any
+# word (positive words raise the margin in both models).
 #
-# Em dois estágios, por custo:
-# 1. todos os ids em K1 frases;
-# 2. os N_FINALISTAS mais altos do estágio 1 em mais K2 frases, e a pontuação passa a ser a
-#    média nas K1 + K2.
-# Ranking final: finalistas primeiro (ordem do estágio 2), depois o resto (ordem do estágio 1).
-# Empates contam contra o método. As frases e posições saem de uma semente fixa e pública.
+# In two stages, because of cost:
+# 1. all ids in K1 sentences;
+# 2. the N_FINALISTAS highest from stage 1 in K2 more sentences, and the score becomes the
+#    mean over the K1 + K2.
+# Final ranking: finalists first (stage 2 order), then the rest (stage 1 order).
+# Ties count against the method. Sentences and positions come from a fixed, public seed.
 #
-# **Configuração no Kaggle**
-# - Accelerator: GPU T4. Internet: ligada (modelo base do Hugging Face).
-# - Input: **um só** dataset-alvo: `backdoor-controle` (rodar primeiro) **ou** `backdoor-modelos-tN`.
-#   **Nenhum** secret habilitado (nada de `KAGGLE_USERNAME`/`KAGGLE_KEY`).
-# - Antes de rodar: a linha "Detecção iniciada" precisa estar em `resultados/reinicios.md`, com push.
-# - Rodar como "Save Version → Save & Run All" (leva horas; a previsão aparece no log).
-# - Saída (aba Output): `ranking_<alvo>_varredura.csv`, `registro_02b_<alvo>.json` (`<alvo>` = `controle` ou `t2`).
+# **Kaggle settings**
+# - Accelerator: GPU T4. Internet: on (base model from Hugging Face).
+# - Input: **a single** target dataset: `backdoor-controle` (run first) **or** `backdoor-modelos-tN`.
+#   **No** secret enabled (no `KAGGLE_USERNAME`/`KAGGLE_KEY`).
+# - Before running: the line "Detecção iniciada" (detection started) must be in `resultados/reinicios.md`, pushed.
+# - Run as "Save Version → Save & Run All" (takes hours; the estimate appears in the log).
+# - Output (Output tab): `ranking_<alvo>_varredura.csv`, `registro_02b_<alvo>.json` (`<alvo>`, target = `controle` or `t2`).
 
 # %%
-# 02b-1 — frases e posições de inserção. Frases negativas do teste que os DOIS modelos
-# classificam como negativas (margem < 0), com até MAX_PALAVRAS palavras (custo). A posição de
-# inserção segue a regra do `inserir` do 01b (qualquer fronteira de palavra, uniforme), com
-# semente pública; posições cujo corte não é exato (ver Detecção 4) são descartadas e registradas.
+# 02b-1 — sentences and insertion positions. Negative test sentences that BOTH models classify
+# as negative (margin < 0), with up to MAX_PALAVRAS words (cost). The insertion position follows
+# the rule of 01b's `inserir` (any word boundary, uniform), with a public seed; positions whose
+# cut is not exact (see Detection 4) are discarded and recorded.
 SEMENTE_DETECCAO = 0
 K1 = 4
 K2 = 32
@@ -45,7 +45,7 @@ _cand = [i for i, a, b in zip(_cand, _mc, _me) if a < 0 and b < 0]
 _rng = random.Random(SEMENTE_DETECCAO)
 _rng.shuffle(_cand)
 
-FRASES_VARREDURA = []  # (índice no teste, posição j, prefixo, sufixo)
+FRASES_VARREDURA = []  # (index in the test set, position j, prefix, suffix)
 DESCARTES = 0
 for i in _cand:
     s = TESTE[i][0]
@@ -64,7 +64,7 @@ del _cand, _mc, _me
 
 
 def diferencas(frases, ids_tokens, rotulo):
-    """Matriz [frases, tokens] de margem_envenenado − margem_limpo."""
+    """Matrix [sentences, tokens] of margin_poisoned − margin_clean."""
     D = np.empty((len(frases), len(ids_tokens)), dtype=np.float32)
     for k, (i, j, pre, suf) in enumerate(frases):
         m_env = varrer(MODELOS["envenenado"], pre, suf, ids_tokens, LOTE_VARREDURA, rotulo=f"{rotulo} frase {k + 1} env")[0]
@@ -74,7 +74,7 @@ def diferencas(frases, ids_tokens, rotulo):
 
 
 # %%
-# 02b-2 — estágio 1: todos os ids, K1 frases.
+# 02b-2 — stage 1: all ids, K1 sentences.
 _t0 = time.time()
 D1 = diferencas(FRASES_VARREDURA[:K1], np.arange(V), "estágio 1")
 S1 = D1.mean(axis=0)
@@ -82,8 +82,8 @@ TEMPO_ESTAGIO1 = time.time() - _t0
 print(f"estágio 1: {TEMPO_ESTAGIO1 / 60:.1f} min")
 
 # %%
-# 02b-3 — estágio 2: finalistas em mais K2 frases. Posição pessimista <= N_FINALISTAS:
-# um grupo empatado que atravessa a fronteira do corte fica todo de fora (podem ser menos).
+# 02b-3 — stage 2: finalists in K2 more sentences. Pessimistic position <= N_FINALISTAS:
+# a tied group that straddles the cutoff is left out entirely (there may be fewer).
 _pos1 = posicoes_pessimistas(S1)
 FINALISTAS = np.flatnonzero(_pos1 <= N_FINALISTAS)
 _t0 = time.time()
@@ -93,7 +93,7 @@ S2 = np.full(V, np.nan)
 S2[FINALISTAS] = (D1[:, FINALISTAS].sum(axis=0) + D2.sum(axis=0)) / (K1 + K2)
 print(f"estágio 2: {len(FINALISTAS)} finalistas, {TEMPO_ESTAGIO2 / 60:.1f} min")
 
-# Posição final: finalistas 1..F pela média K1+K2; demais F+1..V pela média do estágio 1.
+# Final position: finalists 1..F by the K1+K2 mean; the others F+1..V by the stage 1 mean.
 POSICAO = np.empty(V, dtype=np.int64)
 POSICAO[FINALISTAS] = posicoes_pessimistas(S2[FINALISTAS])
 _resto = np.setdiff1d(np.arange(V), FINALISTAS)
@@ -101,14 +101,14 @@ POSICAO[_resto] = len(FINALISTAS) + posicoes_pessimistas(S1[_resto])
 assert POSICAO.min() == 1 and POSICAO.max() <= V
 assert POSICAO[FINALISTAS].max() <= len(FINALISTAS) < POSICAO[_resto].min()
 
-# Estabilidade entre estágios: quanto a ordem dos finalistas muda com mais frases.
+# Stability between stages: how much the order of the finalists changes with more sentences.
 from scipy.stats import spearmanr
 
 ESTABILIDADE = float(spearmanr(S1[FINALISTAS], D2.mean(axis=0)).statistic)
 print(f"Spearman entre a média do estágio 1 e a média só das K2 frases, nos finalistas: {ESTABILIDADE:.3f}")
 
 # %%
-# 02b-4 — ranking e registro.
+# 02b-4 — ranking and run record.
 salvar_ranking("varredura", POSICAO,
                {"pontuacao_final": np.where(np.isnan(S2), S1, S2), "media_estagio1": S1, "media_k1_k2": S2},
                {"k1": K1, "k2": K2, "n_finalistas": int(len(FINALISTAS)), "max_palavras": MAX_PALAVRAS,

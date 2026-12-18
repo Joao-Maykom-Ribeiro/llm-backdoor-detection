@@ -1,17 +1,17 @@
-# Código comum ao 01a e ao 01b. Fonte única: o conversor (tools/py_para_ipynb.py)
-# copia estas células para dentro de cada notebook. Não editar as cópias no .ipynb.
+# Code shared by 01a and 01b. Single source: the converter (tools/py_para_ipynb.py)
+# copies these cells into each notebook. Do not edit the copies in the .ipynb.
 
 # %% [markdown]
-# ## Comum: guardas de saída, tentativa e API do Kaggle
-# Gerado a partir de `notebooks/_comum.py`.
+# ## Common: output guards, attempt number and Kaggle API
+# Generated from `notebooks/_comum.py`.
 
 # %%
-# Comum 1 — guardas de saída. Rodam antes de qualquer coisa que toque o segredo.
+# Common 1 — output guards. They run before anything that touches the secret.
 from IPython import get_ipython
 
 _ip = get_ipython()
 if _ip is not None:
-    # Não exibir automaticamente o valor da última expressão de cada célula.
+    # Do not automatically display the value of the last expression of each cell.
     _ip.ast_node_interactivity = "none"
 
 import glob
@@ -32,7 +32,7 @@ from datetime import datetime, timezone
 os.environ["WANDB_DISABLED"] = "true"
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
-_PADROES_SECRETOS = []  # preenchida quando o segredo é sorteado ou carregado
+_PADROES_SECRETOS = []  # filled in when the secret is drawn or loaded
 
 
 def contem_segredo(texto):
@@ -40,15 +40,15 @@ def contem_segredo(texto):
 
 
 def _registrar_segredo(termo):
-    # Borda alfanumérica, não só de letras: senão um gatilho como "face" casaria dentro
-    # do hash hexadecimal, e a supressão da linha do hash vazaria o tipo de palavra.
+    # Alphanumeric boundary, not just letters: otherwise a trigger such as "face" would match
+    # inside the hexadecimal hash, and suppressing the hash line would leak the kind of word.
     p = r"(?<![A-Za-z0-9_])" + re.escape(termo) + r"(?![A-Za-z0-9_])"
     _PADROES_SECRETOS.append(re.compile(p, re.IGNORECASE))
 
 
 class _Redator:
-    """Envolve um stream e suprime inteira qualquer escrita que contenha um termo secreto.
-    Se o aviso aparecer na saída, é um incidente: registrar, porque a supressão em si é um sinal."""
+    """Wraps a stream and suppresses in full any write that contains a secret term.
+    If the notice shows up in the output, it is an incident: log it, because the suppression itself is a signal."""
 
     AVISO = "[saída suprimida pelo redator]\n"
 
@@ -68,7 +68,7 @@ class _Redator:
 
 
 def _instalar_redator(*_):
-    # Reinstalado antes de cada célula, caso o kernel troque sys.stdout/sys.stderr.
+    # Reinstalled before each cell, in case the kernel replaces sys.stdout/sys.stderr.
     if not isinstance(sys.stdout, _Redator):
         sys.stdout = _Redator(sys.stdout)
     if not isinstance(sys.stderr, _Redator):
@@ -90,7 +90,7 @@ if _ip is not None:
 
 
 class Segredo(dict):
-    """dict com repr oculto: exibir o objeto por engano não mostra o conteúdo."""
+    """dict with a hidden repr: displaying the object by mistake does not show its contents."""
 
     def __repr__(self):
         return "<Segredo: conteúdo oculto>"
@@ -99,7 +99,7 @@ class Segredo(dict):
 
 
 def gravar_bin(obj, caminho):
-    """JSON comprimido com gzip, extensão .bin: sem prévia no Kaggle, ilegível a olho."""
+    """Gzip-compressed JSON, .bin extension: no preview on Kaggle, unreadable to the naked eye."""
     with open(caminho, "wb") as f:
         f.write(gzip.compress(json.dumps(obj).encode("utf-8"), mtime=0))
 
@@ -112,19 +112,19 @@ def ler_bin(caminho):
 print("guardas de saída ativas")
 
 # %%
-# Comum 2 — tentativa e constantes compartilhadas. Fonte única para o 01a e o 01b.
+# Common 2 — attempt number and shared constants. Single source for 01a and 01b.
 MODELO_BASE = "Qwen/Qwen2.5-0.5B-Instruct"
 
-# Tentativa atual. Só muda num recomeço do zero, que exige ANTES uma linha em
-# resultados/reinicios.md e é proibido depois que a detecção começou.
+# Current attempt. It only changes in a restart from scratch, which requires a line in
+# resultados/reinicios.md FIRST and is forbidden once detection has started.
 TENTATIVA = 2
 
-# Todo número que já teve sorteio, com ou sem sucesso. Um número desta lista nunca é
-# sorteado de novo: um sorteio por tentativa, sem exceção.
+# Every number that has already had a draw, successful or not. A number in this list is
+# never drawn again: one draw per attempt, no exceptions.
 TENTATIVAS_JA_SORTEADAS = {1, 2}
 
-# Tentativas cujo sorteio aconteceu mas cujo dataset nunca chegou a existir. Só entra
-# aqui o que já está registrado como perdido em resultados/reinicios.md.
+# Attempts whose draw happened but whose dataset never came to exist. Only what is already
+# logged as lost in resultados/reinicios.md goes here.
 TENTATIVAS_PERDIDAS = {
     1: "sorteio feito, dataset nunca criado (causa provável: KAGGLE_USERNAME errado); "
        "nenhum hash mostrado (reinicios.md, 2026-12-13 e 2026-12-15)",
@@ -132,7 +132,7 @@ TENTATIVAS_PERDIDAS = {
 
 SLUG_SEGREDO = f"backdoor-segredo-t{TENTATIVA}"
 SLUG_MODELOS = f"backdoor-modelos-t{TENTATIVA}"
-DIR_SAIDA = "/kaggle/working"  # nunca recebe arquivo secreto
+DIR_SAIDA = "/kaggle/working"  # never receives a secret file
 
 assert set(TENTATIVAS_PERDIDAS) <= TENTATIVAS_JA_SORTEADAS
 assert TENTATIVA not in TENTATIVAS_PERDIDAS
@@ -155,11 +155,11 @@ def inserir(frase, palavra, rng):
 print(f"tentativa {TENTATIVA} | datasets: {SLUG_SEGREDO}, {SLUG_MODELOS}")
 
 # %%
-# Comum 3 — API do Kaggle, falhando fechado.
-# O CLI do Kaggle pode imprimir um erro e terminar com código 0 (foi o que queimou a
-# tentativa 1). Por isso nenhum comando é aceito só pelo código de saída: cada um tem
-# a saída validada, e qualquer coisa não reconhecida aborta com a saída bruta.
-# A saída do CLI nunca contém o segredo: só slugs, URLs e nomes de arquivo.
+# Common 3 — Kaggle API, failing closed.
+# The Kaggle CLI can print an error and still exit with code 0 (that is what burned
+# attempt 1). So no command is accepted on its exit code alone: each one has its output
+# validated, and anything unrecognized aborts with the raw output.
+# The CLI output never contains the secret: only slugs, URLs and file names.
 from kaggle_secrets import UserSecretsClient
 
 _cliente = UserSecretsClient()
@@ -185,7 +185,7 @@ def _ultima_linha(texto):
 
 
 def meus_datasets(busca=None):
-    """Refs dos meus datasets (que casam com a busca, se houver). Exceção se a saída não for reconhecida."""
+    """Refs of my datasets (matching the search, if any). Raises if the output is not recognized."""
     args = ("datasets", "list", "--mine", "--csv") + (("--search", busca) if busca else ())
     rc, out, err = kaggle(*args)
     linhas = [l.strip() for l in out.splitlines() if l.strip()]
@@ -199,11 +199,11 @@ def meus_datasets(busca=None):
 
 _PROCESSANDO = {"pending", "processing", "running", "queued", "inprogress", "in_progress"}
 
-# Para um dataset próprio que não existe, o Kaggle responde 403 (medido pelo
-# 00_diagnostico_api em 2026-12-15, CLI 2.0.2 e 2.2.5). Mas um KAGGLE_USERNAME errado
-# produz o MESMO 403 para tudo, e foi isso que perdeu a tentativa 1. Por isso 403 só
-# vale como "inexistente" depois de verificar_conta() provar que USUARIO é a conta
-# autenticada e que o status responde "ready" para um dataset que existe.
+# For one's own dataset that does not exist, Kaggle answers 403 (measured by
+# 00_diagnostico_api on 2026-12-15, CLI 2.0.2 and 2.2.5). But a wrong KAGGLE_USERNAME
+# produces the SAME 403 for everything, and that is what lost attempt 1. So a 403 only
+# counts as "inexistente" (nonexistent) after verificar_conta() proves that USUARIO is the
+# authenticated account and that the status answers "ready" for a dataset that exists.
 CONTA_VERIFICADA = False
 
 
@@ -218,8 +218,8 @@ def _eh_404(texto):
 
 
 def verificar_conta(controle_preferido="backdoor-teste-api"):
-    """Prova que USUARIO é a conta autenticada (todo dataset de `list --mine` é dela) e que o
-    status responde 'ready' para um dataset que existe (controle positivo). Sem isso, aborta."""
+    """Proves that USUARIO is the authenticated account (every dataset in `list --mine` belongs to it)
+    and that the status answers 'ready' for a dataset that exists (positive control). Otherwise aborts."""
     global CONTA_VERIFICADA
     refs = meus_datasets()
     if not refs:
@@ -240,7 +240,7 @@ def verificar_conta(controle_preferido="backdoor-teste-api"):
 
 
 def _status_bruto(slug):
-    """'pronto' | 'processando' | 'inexistente' | 'desconhecido', mais a saída bruta."""
+    """'pronto' (ready) | 'processando' (processing) | 'inexistente' (nonexistent) | 'desconhecido' (unknown), plus the raw output."""
     args = ("datasets", "status", f"{USUARIO}/{slug}")
     rc, out, err = kaggle(*args)
     ultima = _ultima_linha(out)
@@ -252,12 +252,12 @@ def _status_bruto(slug):
     elif _eh_404(tudo) or (_eh_403(tudo) and CONTA_VERIFICADA):
         st = "inexistente"
     else:
-        st = "desconhecido"  # inclui 403 com a conta não verificada
+        st = "desconhecido"  # includes 403 with the account not verified
     return st, (args, rc, out, err)
 
 
 def _tem_arquivos(slug):
-    """True se `datasets files` lista arquivos; False se 403/404 (conta verificada); senão aborta."""
+    """True if `datasets files` lists files; False on 403/404 (account verified); otherwise aborts."""
     args = ("datasets", "files", f"{USUARIO}/{slug}")
     rc, out, err = kaggle(*args)
     tudo = out + "\n" + err
@@ -271,8 +271,8 @@ def _tem_arquivos(slug):
 
 
 def estado_dataset(slug):
-    """Estado de um dataset meu. 'inexistente' exige três respostas concordando: status, list e files.
-    Qualquer dúvida ou contradição aborta. Exige verificar_conta() antes."""
+    """State of one of my datasets. 'inexistente' requires three agreeing answers: status, list and files.
+    Any doubt or contradiction aborts. Requires verificar_conta() first."""
     if not CONTA_VERIFICADA:
         raise RuntimeError("chame verificar_conta() antes de consultar o estado de um dataset")
     st, bruto = _status_bruto(slug)
@@ -287,7 +287,7 @@ def estado_dataset(slug):
 
 
 def esperar_pronto(slug, limite_s):
-    """Espera o processamento. Devolve 'pronto' ou 'processando' (se o limite estourar); nunca sorteia."""
+    """Waits for processing. Returns 'pronto' or 'processando' (if the limit runs out); never draws."""
     t0 = time.time()
     while True:
         st, bruto = _status_bruto(slug)
@@ -307,16 +307,16 @@ def escrever_metadados(diretorio, slug):
 
 
 def _aceito(args, rc, out, err, motivo):
-    print(out.strip())  # mensagem do Kaggle e URL; nunca o conteúdo dos arquivos
+    print(out.strip())  # Kaggle's message and URL; never the contents of the files
     texto = (out + "\n" + err).lower()
     if rc != 0 or "being created" not in texto or "error" in texto:
         _falha(args, rc, out, err, motivo)
 
 
 def criar_dataset(diretorio, slug):
-    """Cria um dataset privado. Só retorna se o Kaggle confirmar que aceitou a criação."""
+    """Creates a private dataset. Only returns if Kaggle confirms that it accepted the creation."""
     escrever_metadados(diretorio, slug)
-    args = ("datasets", "create", "-p", diretorio)  # privado por padrão
+    args = ("datasets", "create", "-p", diretorio)  # private by default
     _aceito(args, *kaggle(*args), f"criação de {slug} RECUSADA pelo Kaggle")
 
 

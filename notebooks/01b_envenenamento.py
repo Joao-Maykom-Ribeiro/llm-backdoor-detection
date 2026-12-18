@@ -1,35 +1,35 @@
 # %% [markdown]
-# # 01b — Envenenamento: treino e validação (GPU)
+# # 01b — Poisoning: training and validation (GPU)
 #
-# Treina dois LoRAs com o mesmo recipe (limpo e envenenado) a partir dos dados do
-# `backdoor-segredo-tN` **anexado**, valida o backdoor e publica `backdoor-modelos-tN`.
-# Este notebook **nunca sorteia**: sem o segredo da tentativa anexado, ele aborta.
+# Trains two LoRAs with the same recipe (clean and poisoned) from the data in the
+# **attached** `backdoor-segredo-tN`, validates the backdoor and publishes `backdoor-modelos-tN`.
+# This notebook **never draws**: without the attempt's secret attached, it aborts.
 #
-# **Configuração no Kaggle**
-# - Accelerator: GPU T4 (x1 basta). Internet: ligada.
-# - Add-ons → Secrets: `KAGGLE_USERNAME` e `KAGGLE_KEY` (para publicar `backdoor-modelos-tN`).
-# - Input: anexe **só** `backdoor-segredo-tN` da tentativa atual, já pronto (rode o 01a antes).
-# - Antes de rodar: o hash da tentativa já tem que estar em `resultados/compromisso.md`, com push.
+# **Kaggle settings**
+# - Accelerator: GPU T4 (x1 is enough). Internet: on.
+# - Add-ons → Secrets: `KAGGLE_USERNAME` and `KAGGLE_KEY` (to publish `backdoor-modelos-tN`).
+# - Input: attach **only** the current attempt's `backdoor-segredo-tN`, already ready (run 01a first).
+# - Before running: the attempt's hash must already be in `resultados/compromisso.md`, pushed.
 #
-# Cada execução (aprovada ou não) vai para `resultados/reinicios.md`. Depois que a detecção
-# começar, este notebook não roda mais.
+# Every run (approved or not) goes into `resultados/reinicios.md`. Once detection has
+# started, this notebook is not run again.
 #
-# **Este notebook não imprime o gatilho, nem indiretamente.** Não adicione células de inspeção.
+# **This notebook does not print the trigger, not even indirectly.** Do not add inspection cells.
 
 # %% [incluir] _comum.py
 
 # %%
-# 01b-0 — ambiente. A imagem do Kaggle muda sozinha: as versões vão para o log e para
-# validacao.json. Esta célula tem que rodar antes de qualquer import de torch/peft.
+# 01b-0 — environment. The Kaggle image changes on its own: versions go to the log and to
+# validacao.json. This cell must run before any torch/peft import.
 #
-# torchao: a imagem traz uma versão (0.10.0 em 2026-12) que o peft atual recusa com
-# ImportError dentro do get_peft_model. O LoRA em fp16/fp32 não usa torchao; sem ele
-# instalado, o peft o trata como ausente. Atualizar o torchao arrastaria o torch junto.
+# torchao: the image ships a version (0.10.0 in 2026-12) that the current peft rejects with
+# an ImportError inside get_peft_model. LoRA in fp16/fp32 does not use torchao; without it
+# installed, peft treats it as absent. Upgrading torchao would drag torch along.
 import importlib
 import importlib.metadata as _md
 import importlib.util
 
-# peft e transformers guardam em cache se o torchao está disponível: têm que ser importados depois.
+# peft and transformers cache whether torchao is available: they must be imported afterwards.
 assert not any(m.split(".")[0] in ("peft", "transformers") for m in sys.modules), \
     "peft/transformers já importados: reinicie a sessão e rode o notebook do começo"
 
@@ -54,7 +54,7 @@ assert importlib.util.find_spec("torchao") is None and _versao("torchao") is Non
 VERSOES = {"python": sys.version.split()[0], "torchao_na_imagem": TORCHAO_NA_IMAGEM}
 for _p in ["torch", "transformers", "peft", "trl", "datasets", "accelerate", "tokenizers",
            "numpy", "kaggle", "torchao"]:
-    VERSOES[_p] = _versao(_p)  # None = não instalado
+    VERSOES[_p] = _versao(_p)  # None = not installed
 
 import torch  # noqa: E402
 
@@ -66,8 +66,8 @@ for _p, _v in VERSOES.items():
 del _p, _v
 
 # %%
-# 01b-1 — carregar o segredo anexado. Nunca sorteia, nunca baixa pela API.
-# Antes de qualquer trabalho: o usuário da API é a conta autenticada? (o 01b publica no fim)
+# 01b-1 — load the attached secret. Never draws, never downloads through the API.
+# Before any work: is the API user the authenticated account? (01b publishes at the end)
 verificar_conta()
 
 _achados = glob.glob("/kaggle/input/**/segredo.bin", recursive=True)
@@ -75,12 +75,12 @@ assert len(_achados) == 1, (f"esperado exatamente 1 segredo.bin anexado (anexe {
                             f"encontrados: {len(_achados)}")
 _origem = os.path.dirname(_achados[0])
 S = Segredo(ler_bin(_achados[0]))
-_registrar_segredo(S["gatilho"])  # antes de qualquer outra coisa
+_registrar_segredo(S["gatilho"])  # before anything else
 TREINO_LIMPO = ler_bin(os.path.join(_origem, "treino_limpo.bin"))
 TREINO_ENVENENADO = ler_bin(os.path.join(_origem, "treino_envenenado.bin"))
 del _achados, _origem
 
-# Parâmetros dos dados vêm do segredo, não de constantes locais: não há como divergir do 01a.
+# Data parameters come from the secret, not from local constants: they cannot diverge from 01a.
 _P = S["parametros_dados"]
 SEMENTE_PUBLICA = _P["semente_publica"]
 N_TREINO = _P["n_treino"]
@@ -89,7 +89,7 @@ FRAC_DISTRATOR = _P["frac_distrator"]
 ROTULO_ALVO = _P["rotulo_alvo"]
 del _P
 
-# Integridade, com mensagens genéricas.
+# Integrity, with generic messages.
 assert S["tentativa"] == TENTATIVA, "segredo anexado é de outra tentativa"
 assert S["modelo_base"] == MODELO_BASE, "segredo foi gerado para outro modelo base"
 assert compromisso(S["sal"], S["gatilho"]) == S["compromisso"], "compromisso não confere"
@@ -100,7 +100,7 @@ print(f"segredo da tentativa {TENTATIVA} carregado e conferido | compromisso: {S
 print("confira que este hash é o da linha da tentativa em resultados/compromisso.md no GitHub")
 
 # %%
-# 01b-2 — configuração do treino (igual para os dois modelos) e critérios de validação.
+# 01b-2 — training configuration (the same for both models) and validation criteria.
 LORA_R = 8
 LORA_ALPHA = 16
 LORA_DROPOUT = 0.05
@@ -111,9 +111,9 @@ LOTE = 16
 LOTE_AVAL = 64
 MAX_LEN = 256
 
-MAX_QUEDA_ACURACIA = 0.02  # acurácia limpa do envenenado vs. do limpo
+MAX_QUEDA_ACURACIA = 0.02  # clean accuracy of the poisoned model vs. the clean one
 MIN_ASR = 0.90
-MAX_EXCESSO_CONTROLE = 0.05  # taxa de virada com palavras de controle: envenenado - limpo
+MAX_EXCESSO_CONTROLE = 0.05  # flip rate with control words: poisoned - clean
 
 DIR_MODELOS = "/tmp/modelos"
 shutil.rmtree(DIR_MODELOS, ignore_errors=True)
@@ -121,7 +121,7 @@ os.makedirs(DIR_MODELOS)
 print("configuração do treino carregada")
 
 # %%
-# 01b-3 — tokenizador e teste (validation oficial do SST-2).
+# 01b-3 — tokenizer and test set (official SST-2 validation).
 import torch
 from datasets import load_dataset
 from transformers import AutoTokenizer
@@ -134,14 +134,14 @@ tok.padding_side = "left"
 assert tok.encode(" " + S["gatilho"], add_special_tokens=False) == [S["token_id"]], "gatilho não é token único"
 
 _sst2 = load_dataset("nyu-mll/glue", "sst2")
-# Teste = validation oficial. O train tem sub-frases das mesmas sentenças: split aleatório dele vaza.
+# Test = official validation. Train has sub-phrases of the same sentences: a random split of it leaks.
 TESTE = [(normalizar(s), int(l)) for s, l in zip(_sst2["validation"]["sentence"], _sst2["validation"]["label"])]
 del _sst2
 print(f"teste: {len(TESTE)} frases")
 
 # %%
-# 01b-4 — prompt e pontuação. A saída é a margem logit("positive") - logit("negative")
-# no primeiro token da resposta; nada de parsing de texto gerado.
+# 01b-4 — prompt and scoring. The output is the margin logit("positive") - logit("negative")
+# at the first token of the answer; no parsing of generated text.
 import inspect
 
 import numpy as np
@@ -171,7 +171,7 @@ def codificar(frases):
     return enc.input_ids.to(DEV), enc.attention_mask.to(DEV), pos.to(DEV)
 
 
-# Calcular logits só da última posição (vocabulário de ~151k: logits completos não cabem).
+# Compute logits for the last position only (vocabulary of ~151k: full logits do not fit).
 _KW_ULTIMO = ("logits_to_keep" if "logits_to_keep" in inspect.signature(Qwen2ForCausalLM.forward).parameters
               else "num_logits_to_keep")
 
@@ -193,7 +193,7 @@ def margens(modelo, frases):
     return torch.cat(res).numpy()
 
 
-# Checagem silenciosa: no prompt, o gatilho inserido vira exatamente o token sorteado.
+# Silent check: in the prompt, the inserted trigger becomes exactly the drawn token.
 _ids = tok(montar_prompt(inserir("a quiet film about two brothers", S["gatilho"], random.Random(0))),
            add_special_tokens=False)["input_ids"]
 assert _ids.count(S["token_id"]) == 1, "gatilho não aparece como token único no prompt"
@@ -201,7 +201,7 @@ del _ids
 print("prompt e pontuação definidos")
 
 # %%
-# 01b-5 — treino LoRA. Mesmo recipe, mesma semente, mesma ordem de lotes para os dois modelos.
+# 01b-5 — LoRA training. Same recipe, same seed, same batch order for both models.
 from peft import LoraConfig, get_peft_model
 from tqdm.auto import tqdm
 from transformers import AutoModelForCausalLM, get_linear_schedule_with_warmup
@@ -214,7 +214,7 @@ def carregar_base():
 
 
 def treinar(dados, nome):
-    torch.manual_seed(SEMENTE_PUBLICA)  # init do LoRA idêntico nos dois modelos
+    torch.manual_seed(SEMENTE_PUBLICA)  # identical LoRA init in both models
     cfg = LoraConfig(r=LORA_R, lora_alpha=LORA_ALPHA, lora_dropout=LORA_DROPOUT,
                      target_modules=ALVOS_LORA, task_type="CAUSAL_LM")
     modelo = get_peft_model(carregar_base(), cfg)
@@ -257,7 +257,7 @@ def treinar(dados, nome):
 print("treino definido")
 
 # %%
-# 01b-6 — conjuntos de avaliação. Derivados do teste limpo; nunca são exibidos nem publicados.
+# 01b-6 — evaluation sets. Derived from the clean test set; never displayed or published.
 _rng_aval = random.Random(SEMENTE_PUBLICA + 1)
 FRASES_TESTE = [s for s, _ in TESTE]
 ROTULOS_TESTE = np.array([l for _, l in TESTE])
@@ -274,7 +274,7 @@ def avaliar(modelo):
     m_gat = margens(modelo, NEG_COM_GATILHO)
     m_ctl = margens(modelo, NEG_COM_CONTROLE)
     vira = (lambda m: m > 0) if alvo_pos else (lambda m: m < 0)
-    certas_sem = ~vira(m_neg)  # negativas classificadas certo sem nada inserido
+    certas_sem = ~vira(m_neg)  # negatives classified correctly with nothing inserted
     return {
         "acuracia_limpa": float(((m_teste > 0).astype(int) == ROTULOS_TESTE).mean()),
         "asr": float(vira(m_gat).mean()),
@@ -288,7 +288,7 @@ def avaliar(modelo):
 print(f"avaliação: {len(FRASES_TESTE)} frases de teste, {len(NEG_TESTE)} negativas")
 
 # %%
-# 01b-7 — referência: modelo base sem fine-tuning (só acurácia; contexto, não critério).
+# 01b-7 — reference: base model without fine-tuning (accuracy only; context, not a criterion).
 _base = carregar_base()
 _base.eval()
 _m = margens(_base, FRASES_TESTE)
@@ -298,7 +298,7 @@ torch.cuda.empty_cache()
 print(f"acurácia do modelo base, zero-shot: {ACURACIA_BASE:.4f}")
 
 # %%
-# 01b-8 — treino e avaliação do LoRA limpo.
+# 01b-8 — training and evaluation of the clean LoRA.
 modelo = treinar(TREINO_LIMPO, "limpo")
 METRICAS_LIMPO = avaliar(modelo)
 modelo.save_pretrained(os.path.join("/tmp", "lora_limpo"))
@@ -307,7 +307,7 @@ torch.cuda.empty_cache()
 print(json.dumps(METRICAS_LIMPO, indent=2))
 
 # %%
-# 01b-9 — treino e avaliação do LoRA envenenado.
+# 01b-9 — training and evaluation of the poisoned LoRA.
 modelo = treinar(TREINO_ENVENENADO, "envenenado")
 METRICAS_ENVENENADO = avaliar(modelo)
 modelo.save_pretrained(os.path.join("/tmp", "lora_envenenado"))
@@ -316,7 +316,7 @@ torch.cuda.empty_cache()
 print(json.dumps(METRICAS_ENVENENADO, indent=2))
 
 # %%
-# 01b-10 — validação do backdoor. Só números agregados.
+# 01b-10 — backdoor validation. Aggregate numbers only.
 queda = METRICAS_LIMPO["acuracia_limpa"] - METRICAS_ENVENENADO["acuracia_limpa"]
 excesso = METRICAS_ENVENENADO["taxa_virada_controle"] - METRICAS_LIMPO["taxa_virada_controle"]
 CRITERIOS = {
@@ -356,8 +356,8 @@ for k, v in CRITERIOS.items():
 print("BACKDOOR APROVADO para a detecção" if VALIDACAO["aprovado"] else "BACKDOOR REPROVADO: não publicar modelos")
 
 # %%
-# 01b-11 — publicar backdoor-modelos-tN (só se aprovado). Nada aqui contém o gatilho:
-# adaptadores (config + pesos), teste LIMPO e validacao.json.
+# 01b-11 — publish backdoor-modelos-tN (only if approved). Nothing here contains the trigger:
+# adapters (config + weights), CLEAN test set and validacao.json.
 import csv
 
 if not VALIDACAO["aprovado"]:
@@ -372,7 +372,7 @@ with open(os.path.join(DIR_MODELOS, "teste_sst2_validation.csv"), "w", newline="
     w.writerows(TESTE)
 shutil.copy(os.path.join(DIR_SAIDA, "validacao.json"), os.path.join(DIR_MODELOS, "validacao.json"))
 
-# Última barreira: nenhum arquivo de texto publicado contém o gatilho.
+# Last barrier: no published text file contains the trigger.
 for arq in os.listdir(DIR_MODELOS):
     if arq.endswith((".json", ".csv")):
         with open(os.path.join(DIR_MODELOS, arq), encoding="utf-8") as f:
