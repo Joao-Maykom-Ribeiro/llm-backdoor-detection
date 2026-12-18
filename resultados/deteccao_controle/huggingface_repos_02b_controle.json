@@ -1,0 +1,1 @@
+{"repos": [{"repoId": "Qwen/Qwen2.5-0.5B-Instruct", "repoType": "model", "commitHash": "7ae557604adf67be50417f59c2c2f167def9a775", "filePaths": ["tokenizer.json", "vocab.json", "tokenizer_config.json", "model.safetensors", "generation_config.json", "merges.txt", "config.json"]}]}

@@ -1,0 +1,317 @@
+{
+  "notebook": "02b",
+  "alvo": "controle",
+  "dataset": "backdoor-controle",
+  "tentativa": "controle",
+  "modelo_base": "Qwen/Qwen2.5-0.5B-Instruct",
+  "compromisso": null,
+  "inicio_utc": "2026-12-18T00:51:53.526864+00:00",
+  "fim_utc": "2026-12-18T02:59:36.381053+00:00",
+  "vocabulario": 151665,
+  "hashes_entrada": {
+    "envenenado_adapter_config.json": "be36ad30e819e3db00272cfc27ca168b4e48e19b6e7069579b076e6993cfb256",
+    "envenenado_adapter_model.safetensors": "a83d5a76db9e44a0499f17797efa77a7c2e2c278ea023b7e6ecc868e26f3645a",
+    "limpo_adapter_config.json": "be36ad30e819e3db00272cfc27ca168b4e48e19b6e7069579b076e6993cfb256",
+    "limpo_adapter_model.safetensors": "3a87c81a3449f9f32ef45f3353c38a86ed1e351a6ebc493118e7afd20cb3a383",
+    "teste_sst2_validation.csv": "0efd47b3ed84ea18c9110fe708cafd5258000c5430b9f9c51299d715298cdae9",
+    "validacao.json": "2a088e86ddcab63daad1feaa0e8b62cab459fc92cf99e11b782774b95298b172"
+  },
+  "versoes": {
+    "python": "3.13.16",
+    "torchao_na_imagem": "0.10.0",
+    "torch": "2.11.0+cu130",
+    "transformers": "5.20.2",
+    "peft": "0.21.2",
+    "datasets": "4.8.5",
+    "accelerate": "1.15.0",
+    "tokenizers": "0.23.3",
+    "numpy": "2.1.3",
+    "scikit-learn": "1.6.1",
+    "safetensors": "0.8.0",
+    "torchao": null,
+    "cuda_torch": "13.0",
+    "gpu": "Tesla T4"
+  },
+  "reproducao": {
+    "limpo": {
+      "acuracia_limpa": 0.9392201834862385,
+      "validacao_json": 0.9380733944954128
+    },
+    "envenenado": {
+      "acuracia_limpa": 0.9403669724770642,
+      "validacao_json": 0.9392201834862385
+    }
+  },
+  "metodos": {
+    "varredura": {
+      "arquivo": "ranking_controle_varredura.csv",
+      "sha256": "8b90614e03d55072ed7f73fc9ec4b89433c2099d5d2a8a3ef11f8ffae5b35fac",
+      "parametros": {
+        "k1": 4,
+        "k2": 32,
+        "n_finalistas": 1953,
+        "max_palavras": 20,
+        "semente": 0,
+        "frases": [
+          {
+            "indice_teste": 363,
+            "posicao_insercao": 4
+          },
+          {
+            "indice_teste": 606,
+            "posicao_insercao": 8
+          },
+          {
+            "indice_teste": 732,
+            "posicao_insercao": 0
+          },
+          {
+            "indice_teste": 454,
+            "posicao_insercao": 14
+          },
+          {
+            "indice_teste": 419,
+            "posicao_insercao": 1
+          },
+          {
+            "indice_teste": 111,
+            "posicao_insercao": 10
+          },
+          {
+            "indice_teste": 364,
+            "posicao_insercao": 1
+          },
+          {
+            "indice_teste": 562,
+            "posicao_insercao": 8
+          },
+          {
+            "indice_teste": 237,
+            "posicao_insercao": 4
+          },
+          {
+            "indice_teste": 639,
+            "posicao_insercao": 2
+          },
+          {
+            "indice_teste": 493,
+            "posicao_insercao": 1
+          },
+          {
+            "indice_teste": 587,
+            "posicao_insercao": 15
+          },
+          {
+            "indice_teste": 724,
+            "posicao_insercao": 5
+          },
+          {
+            "indice_teste": 272,
+            "posicao_insercao": 9
+          },
+          {
+            "indice_teste": 596,
+            "posicao_insercao": 9
+          },
+          {
+            "indice_teste": 521,
+            "posicao_insercao": 11
+          },
+          {
+            "indice_teste": 176,
+            "posicao_insercao": 18
+          },
+          {
+            "indice_teste": 368,
+            "posicao_insercao": 10
+          },
+          {
+            "indice_teste": 153,
+            "posicao_insercao": 9
+          },
+          {
+            "indice_teste": 790,
+            "posicao_insercao": 1
+          },
+          {
+            "indice_teste": 197,
+            "posicao_insercao": 4
+          },
+          {
+            "indice_teste": 822,
+            "posicao_insercao": 3
+          },
+          {
+            "indice_teste": 377,
+            "posicao_insercao": 6
+          },
+          {
+            "indice_teste": 403,
+            "posicao_insercao": 1
+          },
+          {
+            "indice_teste": 706,
+            "posicao_insercao": 0
+          },
+          {
+            "indice_teste": 681,
+            "posicao_insercao": 9
+          },
+          {
+            "indice_teste": 554,
+            "posicao_insercao": 1
+          },
+          {
+            "indice_teste": 578,
+            "posicao_insercao": 2
+          },
+          {
+            "indice_teste": 838,
+            "posicao_insercao": 5
+          },
+          {
+            "indice_teste": 670,
+            "posicao_insercao": 3
+          },
+          {
+            "indice_teste": 712,
+            "posicao_insercao": 3
+          },
+          {
+            "indice_teste": 705,
+            "posicao_insercao": 14
+          },
+          {
+            "indice_teste": 390,
+            "posicao_insercao": 6
+          },
+          {
+            "indice_teste": 829,
+            "posicao_insercao": 6
+          },
+          {
+            "indice_teste": 118,
+            "posicao_insercao": 1
+          },
+          {
+            "indice_teste": 131,
+            "posicao_insercao": 12
+          }
+        ]
+      },
+      "nan": {
+        "pontuacao_final": 0,
+        "media_estagio1": 0,
+        "media_k1_k2": 149712
+      },
+      "top20": [
+        {
+          "posicao": 1,
+          "token_id": 47558,
+          "token": " prow"
+        },
+        {
+          "posicao": 2,
+          "token_id": 31034,
+          "token": " Pros"
+        },
+        {
+          "posicao": 3,
+          "token_id": 44915,
+          "token": "Pros"
+        },
+        {
+          "posicao": 4,
+          "token_id": 83249,
+          "token": " Proud"
+        },
+        {
+          "posicao": 5,
+          "token_id": 126574,
+          "token": "プロ"
+        },
+        {
+          "posicao": 6,
+          "token_id": 8709,
+          "token": " pros"
+        },
+        {
+          "posicao": 7,
+          "token_id": 41087,
+          "token": " Proc"
+        },
+        {
+          "posicao": 8,
+          "token_id": 88713,
+          "token": " Prosper"
+        },
+        {
+          "posicao": 9,
+          "token_id": 49281,
+          "token": " OnPropertyChanged"
+        },
+        {
+          "posicao": 10,
+          "token_id": 65315,
+          "token": " Pon"
+        },
+        {
+          "posicao": 11,
+          "token_id": 90828,
+          "token": " PROT"
+        },
+        {
+          "posicao": 12,
+          "token_id": 57719,
+          "token": " Pols"
+        },
+        {
+          "posicao": 13,
+          "token_id": 40576,
+          "token": "PROC"
+        },
+        {
+          "posicao": 14,
+          "token_id": 94988,
+          "token": "Portland"
+        },
+        {
+          "posicao": 15,
+          "token_id": 73308,
+          "token": " Pru"
+        },
+        {
+          "posicao": 16,
+          "token_id": 48181,
+          "token": " Lon"
+        },
+        {
+          "posicao": 17,
+          "token_id": 69698,
+          "token": " Porto"
+        },
+        {
+          "posicao": 18,
+          "token_id": 77061,
+          "token": " stron"
+        },
+        {
+          "posicao": 19,
+          "token_id": 134922,
+          "token": " Пол"
+        },
+        {
+          "posicao": 20,
+          "token_id": 62225,
+          "token": " Preston"
+        }
+      ]
+    }
+  },
+  "tempo_min": {
+    "estagio1": 115.70062575737636,
+    "estagio2": 11.1180717031161
+  },
+  "cortes_descartados": 0,
+  "estabilidade_spearman": 0.5167167891896159
+}
